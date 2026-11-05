@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+Each architectural decision is recorded here. Code and docs that depend on a decision should reference its ADR number.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-benchmark-selection.md) | Benchmark selection | Accepted (amended by 0003) |
+| [0003](0003-evaluation-protocol.md) | Evaluation protocol | Accepted |
+
+## Template
+
+```markdown
+# ADR-NNNN: <title>
+
+- **Status:** Proposed | Accepted | Superseded by ADR-XXXX
+
+## Decision
+## Context (and decision drivers)
+## Options considered
+## Evidence
+## Consequences
+## Open questions
+```

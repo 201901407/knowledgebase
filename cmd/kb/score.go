@@ -1,0 +1,271 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"kb/internal/answer"
+	"kb/internal/corpus"
+	"kb/internal/metrics"
+	"kb/internal/runlog"
+)
+
+// QScore is the per-question result, derived only from the stage output and gold labels.
+type QScore struct {
+	Key          string  `json:"key"` // benchmark/qid
+	Type         string  `json:"type"`
+	Parsed       float64 `json:"parsed"`
+	Correct      float64 `json:"correct"`
+	F1           float64 `json:"f1"` // MuSiQue only (ADR-0003 section 3.2)
+	HasF1        bool    `json:"has_f1"`
+	Abstained    float64 `json:"abstained"`
+	Clean        float64 `json:"citation_clean"`
+	Claims       int     `json:"claims"`
+	Uncited      int     `json:"uncited_claims"`
+	Citations    int     `json:"citations"`
+	Invalid      int     `json:"invalid_citations"`
+	DocsCited    int     `json:"distinct_docs_cited"`
+	PromptTok    int     `json:"prompt_tokens"`
+	CompTok      int     `json:"completion_tokens"`
+	ReasonTok    int     `json:"reasoning_tokens"`
+	LatencyMs    int64   `json:"latency_ms"`
+	FinishLength bool    `json:"finish_length"`
+}
+
+func scoreRecord(q *corpus.Question, r GenRecord) QScore {
+	s := QScore{Key: q.Bench + "/" + q.ID, Type: q.Type, PromptTok: r.Usage.PromptTokens,
+		CompTok: r.Usage.CompletionTokens, ReasonTok: r.Usage.ReasoningTokens, LatencyMs: r.Usage.LatencyMs,
+		FinishLength: r.Usage.FinishReason == "length"}
+	if !r.Output.Parsed {
+		return s
+	}
+	s.Parsed = 1
+	if q.Bench == "mhr" {
+		s.Correct = metrics.EM(r.Output.Answer, q.Answers, metrics.NormMHR)
+	} else {
+		s.Correct = metrics.EM(r.Output.Answer, q.Answers, metrics.NormSQuAD)
+	}
+	if q.Bench == "musique" {
+		s.F1, s.HasF1 = metrics.F1(r.Output.Answer, q.Answers), true
+	}
+	if metrics.NormMHR(r.Output.Answer) == "insufficient information" {
+		s.Abstained = 1
+	}
+	docs := map[string]bool{}
+	for _, c := range r.Claims {
+		s.Claims++
+		if len(c.Citations) == 0 {
+			s.Uncited++
+		}
+		for _, ct := range c.Citations {
+			s.Citations++
+			if !ct.Valid {
+				s.Invalid++
+			} else {
+				docs[ct.DocID] = true
+			}
+		}
+	}
+	s.DocsCited = len(docs)
+	if s.Claims > 0 && s.Citations > 0 && s.Invalid == 0 && s.Uncited == 0 {
+		s.Clean = 1
+	}
+	return s
+}
+
+type runScores struct {
+	dir    string
+	cfg    RunConfig
+	scores []QScore
+}
+
+func runScore(args []string) error {
+	fs := newFlags("score")
+	dataDir := fs.String("data", "data/raw", "raw dataset directory")
+	fs.Parse(args)
+	if fs.NArg() == 0 {
+		return fmt.Errorf("usage: kb score <run-dir>...")
+	}
+	sets := map[string]*corpus.Set{}
+	var runs []runScores
+	for _, dir := range fs.Args() {
+		var cfg RunConfig
+		b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			return err
+		}
+		k := cfg.Bench + "/" + cfg.Split
+		if sets[k] == nil {
+			if sets[k], err = loadSet(*dataDir, cfg.Bench, cfg.Split); err != nil {
+				return err
+			}
+		}
+		rs := runScores{dir: dir, cfg: cfg}
+		err = runlog.Read(dir, "generate", func(line []byte) error {
+			var r GenRecord
+			if err := json.Unmarshal(line, &r); err != nil {
+				return err
+			}
+			q := sets[k].Question(r.QID)
+			if q == nil {
+				return fmt.Errorf("%s: unknown qid %s", dir, r.QID)
+			}
+			// Rebuild from the raw reply (ADR-0004): parsing rules may change; raw outputs don't.
+			r.Output = answer.Parse(r.Raw)
+			r.Claims = answer.Claims(r.Output.Explanation, r.Context)
+			rs.scores = append(rs.scores, scoreRecord(q, r))
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if err := writeScores(dir, rs.scores); err != nil {
+			return err
+		}
+		runs = append(runs, rs)
+	}
+
+	fmt.Println("Per run")
+	printHeader()
+	for _, r := range runs {
+		printRow(r.cfg.Bench+" "+shortModel(r.cfg.Model), r.scores)
+		for _, t := range types(r.scores) {
+			printRow("  "+t, filterType(r.scores, t))
+		}
+	}
+
+	byModel := map[string][]QScore{}
+	var models []string
+	for _, r := range runs {
+		if _, ok := byModel[r.cfg.Model]; !ok {
+			models = append(models, r.cfg.Model)
+		}
+		byModel[r.cfg.Model] = append(byModel[r.cfg.Model], r.scores...)
+	}
+	fmt.Println("\nPooled by model")
+	printHeader()
+	for _, m := range models {
+		printRow(shortModel(m), byModel[m])
+	}
+	if len(models) == 2 {
+		comparePaired(models[1], models[0], byModel[models[1]], byModel[models[0]])
+	}
+	return nil
+}
+
+func writeScores(dir string, ss []QScore) error {
+	f, err := os.Create(filepath.Join(dir, "scores.jsonl"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	for _, s := range ss {
+		if err := enc.Encode(s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func comparePaired(a, b string, sa, sb []QScore) {
+	idx := map[string]QScore{}
+	for _, s := range sb {
+		idx[s.Key] = s
+	}
+	var acA, acB, clA, clB []float64
+	for _, s := range sa {
+		if o, ok := idx[s.Key]; ok {
+			acA, acB = append(acA, s.Correct), append(acB, o.Correct)
+			clA, clB = append(clA, s.Clean), append(clB, o.Clean)
+		}
+	}
+	fmt.Printf("\nPaired: %s minus %s on %d shared questions (95%% bootstrap CI, 10k resamples)\n", shortModel(a), shortModel(b), len(acA))
+	d, lo, hi := metrics.PairedBootstrap(acA, acB, 10000)
+	fmt.Printf("  answer accuracy      %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
+	d, lo, hi = metrics.PairedBootstrap(clA, clB, 10000)
+	fmt.Printf("  citation-clean rate  %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
+}
+
+func printHeader() {
+	fmt.Printf("  %-22s %4s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
+		"", "n", "parsed", "acc", "f1", "abstain", "clean", "uncited", "invalid", "in", "out", "reason", "ms")
+}
+
+func printRow(label string, ss []QScore) {
+	n := float64(len(ss))
+	if n == 0 {
+		return
+	}
+	var nf1 float64
+	var parsed, acc, f1, abst, clean, claims, uncited, cits, invalid, in, out, rsn, ms float64
+	for _, s := range ss {
+		parsed += s.Parsed
+		acc += s.Correct
+		if s.HasF1 {
+			f1 += s.F1
+			nf1++
+		}
+		abst += s.Abstained
+		clean += s.Clean
+		claims += float64(s.Claims)
+		uncited += float64(s.Uncited)
+		cits += float64(s.Citations)
+		invalid += float64(s.Invalid)
+		in += float64(s.PromptTok)
+		out += float64(s.CompTok)
+		rsn += float64(s.ReasonTok)
+		ms += float64(s.LatencyMs)
+	}
+	pct := func(x float64) string { return fmt.Sprintf("%6.1f%%", 100*x/n) }
+	ratio := func(a, b float64) string {
+		if b == 0 {
+			return "    -  "
+		}
+		return fmt.Sprintf("%6.1f%%", 100*a/b)
+	}
+	f1s := "     - "
+	if nf1 == n {
+		f1s = fmt.Sprintf("%6.1f%%", 100*f1/nf1)
+	}
+	fmt.Printf("  %-22s %4d %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
+		label, len(ss), pct(parsed), pct(acc), f1s, pct(abst), pct(clean), ratio(uncited, claims), ratio(invalid, cits),
+		in/n, out/n, rsn/n, ms/n)
+}
+
+func types(ss []QScore) []string {
+	m := map[string]bool{}
+	for _, s := range ss {
+		m[s.Type] = true
+	}
+	var out []string
+	for t := range m {
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func filterType(ss []QScore, t string) []QScore {
+	var out []QScore
+	for _, s := range ss {
+		if s.Type == t {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func shortModel(m string) string {
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		return m[i+1:]
+	}
+	return m
+}

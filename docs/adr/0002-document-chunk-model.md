@@ -174,5 +174,5 @@ Handle it with what's already decided, plus one small rule. Build nothing extra 
 
 ## Open questions
 
-- The tokenizer used for all size and budget counts: decided with the models ADR.
-- Exact min/max bounds around each target size (e.g. merge paragraphs under 25% of target, split above 150%): fixed during implementation, recorded in config.
+- ~~The tokenizer used for all size and budget counts~~: `o200k_base`, decided in [ADR-0005](0005-models-and-budget.md).
+- ~~Exact min/max bounds around each target size~~: resolved in [ADR-0005](0005-models-and-budget.md#26-implementation-choices-made-with-this-experiment) (maximum = target, no minimum).

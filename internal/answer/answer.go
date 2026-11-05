@@ -1,0 +1,186 @@
+// Package answer renders evidence with sentence handles, holds the shared answer-and-citation
+// prompt (ADR-0003 section 2.3), parses model output, and resolves cited handles to spans
+// (ADR-0002 section 3).
+package answer
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"kb/internal/textproc"
+)
+
+// PromptVersion changes whenever SystemPrompt or the context format changes.
+const PromptVersion = "answer-v1"
+
+// Abstain is the exact short answer for "the evidence doesn't answer this".
+const Abstain = "Insufficient information."
+
+const SystemPrompt = `You answer questions using only the evidence provided.
+
+The evidence is a set of passages. Each passage starts with a line naming its source, followed by numbered sentences such as [S3].
+
+Reply in exactly this format and nothing else:
+ANSWER: <short answer>
+EXPLANATION: <1 to 4 sentences that justify the answer>
+
+Rules:
+1. Use only the evidence. Do not use outside knowledge.
+2. Keep the short answer as brief as possible: a name, a number, a date, a few words, or Yes / No for a yes-or-no question.
+3. In the explanation, end every sentence with the handles of the evidence sentences that support it, placed before the full stop, for example: "The company was founded in 1998 [S4]." A sentence may cite several handles, for example [S2][S7].
+4. Cite only handles that appear in the evidence.
+5. If the evidence does not contain enough information to answer, reply exactly:
+ANSWER: ` + Abstain + `
+EXPLANATION: The evidence does not answer the question.`
+
+// PromptHash identifies the exact prompt text in run configs.
+func PromptHash() string {
+	h := sha256.Sum256([]byte(SystemPrompt))
+	return hex.EncodeToString(h[:])[:12]
+}
+
+// Passage is one chunk to show the model, with its document's header and text.
+type Passage struct {
+	Header  string
+	DocText string
+	Chunk   textproc.Chunk
+}
+
+// Loc is a recorded location: a span of a document's original text in Unicode code-point
+// offsets, end exclusive, so text[start:end] works in any language (ADR-0002 section 3).
+// In memory, Go works in byte offsets; every span written to disk is converted to a Loc.
+type Loc struct {
+	DocID string `json:"doc_id"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+}
+
+// LocOf converts a byte span of text into code-point offsets.
+func LocOf(docID, text string, byteStart, byteEnd int) Loc {
+	s := utf8.RuneCountInString(text[:byteStart])
+	return Loc{DocID: docID, Start: s, End: s + utf8.RuneCountInString(text[byteStart:byteEnd])}
+}
+
+// Handle maps a sentence handle shown to the model to its location in the original document.
+type Handle struct {
+	H string `json:"h"`
+	Loc
+}
+
+// Context is the assembled evidence for one question.
+type Context struct {
+	Body           string   `json:"-"`
+	Handles        []Handle `json:"handles"`
+	ChunkIDs       []string `json:"chunks"`
+	EvidenceTokens int      `json:"evidence_tokens"` // headers + chunk text, as counted against the budget
+	Truncated      bool     `json:"truncated"`       // a passage was dropped to stay within the budget
+}
+
+// Build renders passages in the given order until the evidence budget is reached.
+func Build(ps []Passage, budget int) Context {
+	var c Context
+	var b strings.Builder
+	n := 0
+	for _, p := range ps {
+		cost := textproc.Count(p.Header) + p.Chunk.Tokens
+		if c.EvidenceTokens+cost > budget {
+			c.Truncated = true
+			continue
+		}
+		c.EvidenceTokens += cost
+		c.ChunkIDs = append(c.ChunkIDs, fmt.Sprintf("%s#%d", p.Chunk.DocID, p.Chunk.Ord))
+		fmt.Fprintf(&b, "Source: %s\n", p.Header)
+		for _, s := range p.Chunk.Sentences {
+			n++
+			h := fmt.Sprintf("S%d", n)
+			c.Handles = append(c.Handles, Handle{H: h, Loc: LocOf(p.Chunk.DocID, p.DocText, s.Start, s.End)})
+			fmt.Fprintf(&b, "[%s] %s\n", h, p.DocText[s.Start:s.End])
+		}
+		b.WriteString("\n")
+	}
+	c.Body = b.String()
+	return c
+}
+
+// UserMessage is the user turn: evidence first, then the question.
+func UserMessage(c Context, question string) string {
+	return "Evidence:\n\n" + c.Body + "Question: " + question
+}
+
+var (
+	outRe    = regexp.MustCompile(`(?is)^\s*\**\s*ANSWER\s*:?\s*\**\s*(.*?)\s*\**\s*EXPLANATION\s*:?\s*\**\s*(.*?)\s*$`)
+	handleRe = regexp.MustCompile(`\[(S\d+(?:\s*,\s*S\d+)*)\]`)
+	onlyRefs = regexp.MustCompile(`^[\s\[\]S\d,.;:]*$`)
+	leadRefs = regexp.MustCompile(`^(\s*\[S\d+(?:\s*,\s*S\d+)*\][.;,]?)+`)
+)
+
+// Output is a parsed model reply.
+type Output struct {
+	Parsed      bool   `json:"parsed"`
+	Answer      string `json:"answer"`
+	Explanation string `json:"explanation"`
+}
+
+// Parse extracts the short answer and explanation. Parsed is false if the format wasn't followed.
+func Parse(content string) Output {
+	m := outRe.FindStringSubmatch(content)
+	if m == nil {
+		return Output{}
+	}
+	return Output{Parsed: true, Answer: strings.TrimSpace(m[1]), Explanation: strings.TrimSpace(m[2])}
+}
+
+// Citation is one cited handle and the location it resolves to.
+type Citation struct {
+	H     string `json:"h"`
+	Valid bool   `json:"valid"` // the handle was in this question's context
+	Loc
+}
+
+// Claim is one explanation sentence and its citations.
+type Claim struct {
+	Text      string     `json:"text"`
+	Citations []Citation `json:"citations"`
+}
+
+// Claims splits the explanation into sentences and resolves each sentence's handles.
+// Fragments that contain only handles (e.g. "[S2]." after the full stop) join the
+// previous sentence.
+func Claims(expl string, c Context) []Claim {
+	byH := make(map[string]Loc, len(c.Handles))
+	for _, h := range c.Handles {
+		byH[h.H] = h.Loc
+	}
+	var texts []string
+	for _, r := range textproc.Sentences(expl, 0, len(expl)) {
+		s := expl[r.Start:r.End]
+		if n := len(texts); n > 0 {
+			if onlyRefs.MatchString(s) {
+				texts[n-1] += " " + s
+				continue
+			}
+			if lead := leadRefs.FindString(s); lead != "" { // "B. [S9] C …": [S9] belongs to B
+				texts[n-1] += " " + strings.TrimSpace(lead)
+				s = strings.TrimSpace(s[len(lead):])
+			}
+		}
+		texts = append(texts, s)
+	}
+	var out []Claim
+	for _, t := range texts {
+		cl := Claim{Text: t}
+		for _, m := range handleRe.FindAllStringSubmatch(t, -1) {
+			for _, h := range strings.Split(m[1], ",") {
+				h = strings.TrimSpace(h)
+				sp, ok := byH[h]
+				cl.Citations = append(cl.Citations, Citation{H: h, Valid: ok, Loc: sp})
+			}
+		}
+		out = append(out, cl)
+	}
+	return out
+}

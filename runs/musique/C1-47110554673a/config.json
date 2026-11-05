@@ -1,0 +1,17 @@
+{
+  "system": "C1",
+  "benchmark": "musique",
+  "split": "tuning",
+  "split_ids_sha": "1bdd060089a3",
+  "provider_base_url": "https://api.groq.com/openai/v1",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "answer-v1",
+  "prompt_sha": "5ddc6c7e3f49",
+  "temperature": 0,
+  "seed": 7,
+  "max_completion_tokens": 1024,
+  "reasoning_effort": "low",
+  "tokenizer": "o200k_base",
+  "chunk_target_tokens": 256,
+  "evidence_budget_tokens": 2048
+}

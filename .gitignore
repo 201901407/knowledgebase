@@ -11,3 +11,5 @@ data/samples/
 
 # OS / editor
 .DS_Store
+bin/
+runs/**/scores.jsonl

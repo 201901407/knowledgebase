@@ -154,7 +154,7 @@ Handle it with what's already decided, plus one small rule. Build nothing extra 
 ### Why
 
 - The affected share is small, and layers 1 and 2 cover most of it at no cost.
-- Time goes further on what the assignment grades hardest: finding the *second* document and citation quality. A missed bridge document costs much more than an unresolved pronoun.
+- Time goes further on what decides multi-hop quality: finding the *second* document and citation quality. A missed bridge document costs much more than an unresolved pronoun.
 
 **Rejected.** *Overlap between all chunks:* spends budget everywhere to fix a 2–6% case. *Coreference resolution at ingestion:* heavy, error-prone, and rewrites the text, breaking the unmodified-text rule (section 1). *An LLM-written context line per chunk:* effective but costs one LLM call per chunk; listed as a next step.
 
@@ -176,16 +176,3 @@ Handle it with what's already decided, plus one small rule. Build nothing extra 
 
 - The tokenizer used for all size and budget counts: decided with the models ADR.
 - Exact min/max bounds around each target size (e.g. merge paragraphs under 25% of target, split above 150%): fixed during implementation, recorded in config.
-
-## Anticipated challenges
-
-| Challenge | Answer |
-|---|---|
-| "Why not standard fixed-size chunks?" | They cut short gold facts (median 25 words) in half and need overlap that wastes the budget. Both corpora have real paragraph structure. |
-| "How did you pick chunk size?" | On the tuning set, from three candidates, by the strongest *baseline's* coverage, so the shared index favours the baseline, not us. |
-| "Is a MuSiQue paragraph a document?" | No: 21,100 paragraphs come from 17,629 articles. Counting paragraphs would inflate the multi-document count. |
-| "How do you know a citation is real?" | The model cites handles of sentences it was shown; code resolves them to offsets in the original text and rejects anything outside the context. |
-| "Doesn't the header leak answers?" | It's corpus metadata (title, source, date) that every system gets equally, not gold labels. |
-| "Why should all systems share one index?" | So a gain can only come from the context layer, which is the claim under test. |
-| "Chunks lose context: 'He' without 'Ronaldo'." | Measured: 6.1% / 1.6% of paragraphs start with a reference word. Whole-paragraph packing and the title header cover most cases; the judge sees the cited sentence in its chunk; neighbour expansion is added only if failures show the need. |
-| "What does 'covered' mean exactly?" | At least half of a gold span's characters are in the assembled context, not merely some chunk of the right document. |

@@ -1,10 +1,11 @@
 .env
 .env.*
 data/raw/
-TERMINOLOGY.md
+
 # Personal notes and local-only files (not part of the submission)
 AGENTS.md
 TERMINOLOGY.md
+INTERVIEW_PREP.md
 problem_statement.txt
 data/samples/
 

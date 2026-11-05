@@ -1,6 +1,6 @@
 # ADR-0003: Evaluation protocol
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by [ADR-0004](0004-tech-stack.md#amendment-to-adr-0003))
 - **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmark selection), which this ADR amends (see [Amendment to ADR-0001](#amendment-to-adr-0001))
 - **Evidence:** `scripts/check_datasets.py`, `data/checks/*_flags.jsonl`, and the split analysis described below
 
@@ -12,7 +12,7 @@
 | Systems | Floor **F1–F2**, baselines **B0–B3**, ours **S** and its ablations **S−x**, ceiling **C1**. Same generator LLM, evidence token budget and answer/citation prompt for every LLM-based system. Main comparison: **S vs B3**. |
 | Metrics | Deterministic wherever gold labels allow (context coverage, answer accuracy, gold-overlap citations). An LLM judge **only** for per-claim citation support, validated against about 50 hand labels. Headline metrics are fixed in advance. |
 | Significance | Paired bootstrap 95% CIs on S − B3 and on each ablation; McNemar's test for per-question accuracy. |
-| Reproducibility | Temperature 0, every LLM response cached, raw outputs as JSONL. `make eval` re-scores from raw outputs without API keys; `make eval-live` regenerates them. |
+| Reproducibility | Temperature 0, raw outputs as resumable JSONL stage files (ADR-0004). `make eval` re-scores from raw outputs without API keys; `make eval-live` regenerates them. |
 
 The rest of this ADR explains **why** each choice was made and which alternatives were rejected.
 
@@ -174,7 +174,7 @@ This is hard requirement 1 (every claim traces to a source), so without the judg
 - **One narrow task:** "Does passage P support claim C? yes/no." No open-ended grading. The judge sees the cited sentence within its chunk, so reference words like "He" can be resolved, but support is judged on the cited sentence (see ADR-0002, section 7).
 - **A different model family from the generator**, and from any citation verifier inside S, so no model grades its own output.
 - **Validated:** agreement with about 50 hand-labelled (claim, passage) pairs is reported. If agreement is poor, the judge prompt is revised on tuning data and re-validated; the final agreement is reported either way.
-- **Reproducible:** temperature 0, verdicts cached in the raw outputs, so re-scoring needs no API calls.
+- **Reproducible:** temperature 0, verdicts stored in the raw outputs, so re-scoring needs no API calls.
 - **Limited scope:** run on S, B3 and C1, the systems whose citation quality is compared.
 
 **Rejected.** *Gold overlap only:* can't measure per-claim support, and penalises valid non-gold citations. *Judge only:* would make every number depend on a model when most can be exact. *Hand audit only:* similar labelling effort, covers only a sample, and isn't repeatable.
@@ -211,7 +211,7 @@ The ⭐ metrics above are declared now, before any system exists. That prevents 
 ## 6. Reproducibility
 
 - Temperature 0 for every LLM call.
-- Every LLM response is cached, keyed by a hash of (model, prompt, parameters).
+- Stage outputs can resume after a stop and are keyed by a config hash, which covers models, prompts and parameters. There is no separate response cache (amended by ADR-0004).
 - Raw outputs per system and question are stored as JSONL (retrieved ids, assembled context ids, short answer, cited explanation, judge verdicts).
 - **`make eval`** rebuilds all metrics and tables from raw outputs **without API keys**. **`make eval-live`** regenerates the raw outputs.
 - Subset id lists, seeds, configs and dataset checksums (`scripts/datasets.sha256`) are committed.
@@ -254,7 +254,7 @@ ADR-0001 stated that abstention is measured on both benchmarks, using MuSiQue-Fu
 | "Why not evaluate on all 2,556?" | About 59k calls, mostly near-duplicates (974 evidence groups). 300 independent questions give ±5.7 points worst case, and paired tests are tighter. Untouched questions allow a confirmation run. |
 | "Isn't 100 tuning questions too few?" | We choose among a handful of options, not train a model; 100 separates differences of about 10 points or more. IRCoT used the same 100. The real risk is too many configurations, and that's limited by a written list of tuning decisions. |
 | "Couldn't you have cherry-picked the subset?" | Selection rules and seeds were fixed before any system ran; id lists are committed; exclusions apply identically to every system. |
-| "Why an LLM judge when you have gold evidence?" | Gold says which passages support the answer, not which supports each sentence. Id matching scores a misattributed, wrong-date answer as perfect (the Diego Sinagra example). The judge is narrow, cross-family, validated against hand labels, and cached. |
+| "Why an LLM judge when you have gold evidence?" | Gold says which passages support the answer, not which supports each sentence. Id matching scores a misattributed, wrong-date answer as perfect (the Diego Sinagra example). The judge is narrow, cross-family, validated against hand labels, and its verdicts are stored in the raw outputs. |
 | "Why compare against hybrid + rerank, not just BM25?" | Beating weak baselines proves little; B3 is the strong standard practice. |
 | "Your accuracy is only X% above BM25." | F1 shows guessing reaches 53%, and C1 shows the ceiling. Gains are read relative to that range, and per type. |
 | "Why drop MuSiQue's unanswerable questions?" | In a pooled corpus their removed paragraph is still present (2,417 of 2,417), so the label is wrong. |

@@ -99,7 +99,7 @@ The reuse of sub-questions means MuSiQue's label errors are **correlated**, and 
 | MuSiQue label noise and correlated errors | Subset rules below; report noise estimates; **cluster bootstrap** confidence intervals by final sub-question; add a "label error" category to failure analysis |
 | Contamination (Wikipedia from 2021; news from late 2023) | Closed-book baseline on both benchmarks measures it |
 | MuSiQue pooled corpus differs from the original per-question setting | Document the pooling method; don't compare absolute scores with published distractor-setting numbers |
-| Twice the API cost | Smaller subset per benchmark; cache every LLM response |
+| Twice the API cost | Smaller subset per benchmark; resumable stage outputs so no call is paid for twice (ADR-0004) |
 | Scope | Primary built first; the secondary is a loader plus a config |
 
 ### Subset rules this ADR commits to

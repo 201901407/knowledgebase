@@ -1,0 +1,262 @@
+# ADR-0003: Evaluation protocol
+
+- **Status:** Accepted
+- **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmark selection), which this ADR amends (see [Amendment to ADR-0001](#amendment-to-adr-0001))
+- **Evidence:** `scripts/check_datasets.py`, `data/checks/*_flags.jsonl`, and the split analysis described below
+
+## Decision summary
+
+| Area | Decision |
+|---|---|
+| Splits | MultiHop-RAG: **100 tuning** (balanced by type) / **300 eval** (proportional, at most one per evidence-set group, no group overlap). MuSiQue: **50 tuning** (train split) / **200 eval** (dev, answerable only, at most one per final sub-question). Fixed seeds; id lists committed. |
+| Systems | Floor **F1–F2**, baselines **B0–B3**, ours **S** and its ablations **S−x**, ceiling **C1**. Same generator LLM, evidence token budget and answer/citation prompt for every LLM-based system. Main comparison: **S vs B3**. |
+| Metrics | Deterministic wherever gold labels allow (context coverage, answer accuracy, gold-overlap citations). An LLM judge **only** for per-claim citation support, validated against about 50 hand labels. Headline metrics are fixed in advance. |
+| Significance | Paired bootstrap 95% CIs on S − B3 and on each ablation; McNemar's test for per-question accuracy. |
+| Reproducibility | Temperature 0, every LLM response cached, raw outputs as JSONL. `make eval` re-scores from raw outputs without API keys; `make eval-live` regenerates them. |
+
+The rest of this ADR explains **why** each choice was made and which alternatives were rejected.
+
+---
+
+## 1. Splits
+
+### 1.1 Use a subset, not the full benchmark
+
+**Decision.** Evaluate on 300 MultiHop-RAG and 200 MuSiQue questions. The remaining questions stay untouched.
+
+**Why.**
+- **Cost.** Each eval question passes through about 8 systems plus judging, roughly 23 LLM calls. 300 questions is about 6,900 calls; all 2,556 would be about 59,000.
+- **Most of the full set isn't independent.** The 2,255 non-null MultiHop-RAG queries share only **974 distinct evidence-article sets** (up to 26 queries per set). After de-duplication, only about 1,275 independent questions exist (974 groups plus 301 null).
+- **Returns shrink quickly.** The 95% margin on a single accuracy figure is at most ±5.7 points at n = 300, against ±2.7 at n = 1,275: about 4× the cost for about half the margin. Paired system comparisons on the same questions are tighter than single-score margins.
+- **The assignment allows it,** provided the subset is documented and reproducible.
+- **Precedent.** IRCoT (Trivedi et al., ACL 2023), a widely used multi-hop RAG method evaluated on MuSiQue, used 100 tuning and 500 test questions per dataset.
+
+**Rejected.** *Full benchmark:* unaffordable, and mostly near-duplicates. *Fewer than 200 eval questions:* margins of ±7 points or more would hide realistic gains.
+
+**Bonus.** Untouched questions allow an optional **confirmation run** on fresh questions if budget allows.
+
+### 1.2 Make our own tuning/eval split, grouped by evidence
+
+**Decision.** MultiHop-RAG ships as a single test set, so we split it ourselves. The unit of splitting is the **evidence-set group** (queries with exactly the same set of gold articles). A group goes entirely to tuning or entirely to eval, and eval takes **at most one query per group**.
+
+**Why.**
+- We make design choices (chunk size, k, prompts, thresholds). Making them on the questions we report results on inflates the results: overfitting by hand.
+- Near-copies split at random would put the same evidence in both tuning and eval, which is **leakage**.
+- Several near-copies in eval would count one underlying question many times and overstate confidence.
+
+**Rejected.** *Random query-level split:* leaks through near-copies. *No tuning set (tune by intuition):* the choices would still be fitted to whatever we looked at, only without any record of it.
+
+### 1.3 Tuning set balanced by type; eval set proportional
+
+**Decision.** MultiHop-RAG tuning has 25 each of inference, comparison, temporal and null. Eval keeps the dataset's type proportions (about 12% null).
+
+**Why.** A proportional 100-query tuning set would hold only about 12 null queries, too few to set the abstention threshold. Tuning needs enough examples of each behaviour; eval needs the real mix so the reported numbers mean something.
+
+### 1.4 Tuning size of 100 is enough
+
+**Why.** We aren't training a model; we're choosing among a handful of options for about 5–10 settings. 100 questions reliably separates options that differ by about 10 points or more, and smaller differences are noise at any affordable size. Overfitting comes from **trying too many configurations**, so the list of tuning decisions is kept short and written down in the method ADR. Tuning is rerun often, so its cost multiplies.
+
+### 1.5 MuSiQue: train for tuning, dev for eval, answerable only
+
+**Decision.** Tune on 50 questions from MuSiQue **train**, and evaluate on 200 from **dev**, filtered and sampled as follows:
+- Drop questions with fewer than 2 distinct gold titles (54 in dev, 2.2%).
+- Drop duplicate question texts.
+- Sample **at most one question per final sub-question**, stratified by hop type.
+- Use **answerable questions only**.
+
+**Why.**
+- **Test has no released answers**, so dev is the only scorable split. Train is fully disjoint from dev, so tuning on it can't leak.
+- **Fewer than 2 titles** breaks hard requirement 2.
+- **One per final sub-question:** dev's 2,417 questions contain only **781 distinct final steps**; 84% share their final step with another question. One broken step ("about 400 years") is reused in 28 questions. Without this rule, errors are correlated and the effective sample is much smaller than it looks.
+- **Answerable only:** MuSiQue was built for reading comprehension over 20 given paragraphs. We use it in the pooled open-corpus setting common in RAG research. Its unanswerable twins were made by removing a gold paragraph from the twin's own 20, but in **2,417 of 2,417 pairs** that paragraph is still in the pooled corpus via the answerable twin, so the "unanswerable" label is wrong. Abstention is measured on MultiHop-RAG's null queries, which were built for a shared corpus.
+
+### 1.6 Rules that keep the split honest
+
+- Sampling uses fixed seeds and a committed script; the resulting **id lists are committed**.
+- All exclusion rules are applied **before any system runs**, identically for every system. No question is dropped after its results are seen.
+- The eval set is run only to produce reported results. Every design choice is made on the tuning set.
+- Few-shot prompt examples, if any, come from the tuning set or MuSiQue train, never from eval.
+
+---
+
+## 2. Systems compared
+
+| Tier | ID | System | Role |
+|---|---|---|---|
+| Floor | F1 | Majority class per question type (script) | How far guessing gets |
+| | F2 | Always "Yes" (script) | Same, without using the type label |
+| Baselines | B0 | Closed-book LLM, no retrieval | Contamination check |
+| | B1 | BM25 top-k RAG | Standard keyword baseline |
+| | B2 | Dense top-k RAG | Standard semantic baseline |
+| | B3 | Hybrid (BM25 + dense) + reranker RAG | **Strongest standard baseline; main comparison** |
+| Ours | S | Our context layer | — |
+| | S−x | S with one component removed | Ablations; at least 2, defined in the method ADR |
+| Ceiling | C1 | Oracle: gold evidence given to the LLM | Upper bound |
+
+IDs are used in configs, run directories and EVAL.md tables, so every number traces to one configuration.
+
+### 2.1 Why these baselines
+
+- **B3 is the comparison that counts.** Beating only BM25 or dense retrieval is unconvincing; hybrid retrieval with reranking is the strong standard practice. S is judged against B3.
+- **B1 and B2** show how much each retrieval family contributes, and they're what reviewers expect to see.
+- **B0** measures contamination: Wikipedia (2021) and late-2023 news may be partly memorised. If B0 scores high, retrieval gains look small, and we need to know that.
+
+### 2.2 Why the floor and ceiling rows
+
+They aren't competitors. They calibrate what the other numbers mean.
+
+- **F1 scores 53% on MultiHop-RAG** (1,354 / 2,556) without reading anything: "Yes" for comparison (60%) and temporal (46%), "Sam Bankman-Fried" for inference (33%), "Insufficient information." for null (100%). F1 uses the question-type label, which real systems don't get, so **F2** ("Yes" to everything, 31%) is reported alongside it. Without these rows, a reader can't tell that 58% is barely above guessing. Both are reported for MultiHop-RAG only; MuSiQue answers are too varied for guessing.
+- **C1 (oracle)** gives the same LLM and prompt the gold articles, trimmed to the same token budget. It splits the remaining error into retrieval loss (C1 − S) and reasoning or label error (100% − C1). That supports claims like "S closed half the gap between B3 and the ceiling", which mean more than a raw difference. It also shows when more retrieval work stops paying off.
+
+### 2.3 Fairness controls
+
+Every LLM-based system (B0–B3, S, S−x, C1) uses the **same generator model, the same decoding settings, the same answer-and-citation prompt format, and the same evidence token budget**.
+
+**Why a token budget rather than the same k.** Systems may chunk differently. Ten 1,000-token chunks aren't comparable to ten 200-token chunks, so equal k could hand one system five times more evidence. An equal token budget compares what each system chooses to show the LLM.
+
+**Why baselines also cite.** Citation metrics are only comparable if every system is asked to cite in the same format.
+
+### 2.4 Why not reuse published numbers
+
+Published results use different LLMs, corpus setups and prompts, so they aren't comparable. Every row is run in our own setup. Published retrieval figures may appear as clearly labelled context only.
+
+---
+
+## 3. Metrics
+
+### 3.1 Principle: deterministic wherever the gold labels allow
+
+Both benchmarks give us gold evidence (MultiHop-RAG: verbatim facts with source articles; MuSiQue: supporting paragraphs). So everything that compares output against those labels is computed **deterministically**, with no model in the loop. An LLM judge is used for exactly one question that gold labels can't answer (section 3.4).
+
+### 3.2 Metrics by layer
+
+| Layer | Metric | Headline | Method |
+|---|---|---|---|
+| Context | **All-evidence coverage:** share of queries where *every* gold document reaches the LLM's context | ⭐ | Deterministic |
+| | Evidence recall (share of gold facts or paragraphs in context); Hits@k and MRR | | Deterministic |
+| Answer | MultiHop-RAG accuracy after normalisation, reported per question type | ⭐ | Deterministic |
+| | MuSiQue EM and F1 (official normalisation, with aliases) | ⭐ | Deterministic |
+| | Abstention: correct-abstain rate on null queries **and** wrong-abstain rate on answerable queries | ⭐ | Deterministic |
+| Citation | Per-claim citation precision and recall (ALCE-style support) | ⭐ | LLM judge |
+| | Gold-overlap citation precision: share of citations that overlap gold evidence | | Deterministic |
+| | Uncited-claim rate (target 0); share of answers citing 2+ distinct documents | | Deterministic |
+| Cost | LLM calls, tokens and latency per query | | Logged |
+
+**Why all-evidence coverage is a headline metric.** It is the direct measurement of hard requirement 2. Per-fact recall can look good while one of two required documents is always missing; coverage only counts a query when **all** of its documents arrive.
+
+**Why answer accuracy is reported per type on MultiHop-RAG.** About 52% of answers are yes/no and the floor is 53%, so a pooled accuracy figure hides most of the signal. Inference questions (entity answers) separate systems far better.
+
+**Why both abstention rates.** Abstaining on everything scores perfectly on null queries. The wrong-abstain rate on answerable queries is what stops that.
+
+**Why the system outputs both a short answer and a cited explanation.** The benchmarks grade short labels (deterministic scoring), while the assignment requires grounded, claim-level cited synthesis. Each system returns both, and each is scored by the metrics for it.
+
+### 3.3 Answer normalisation
+
+MultiHop-RAG labels are inconsistent (`Yes` 782 / `no` 536 / `No` 25, plus near-synonyms like "Consistent", "Consistency", "Agreement"). Lower-casing and punctuation stripping are applied to every system. Any mapping of near-synonym labels to canonical classes is **fixed on the tuning set before the eval run** and applied identically to all systems.
+
+### 3.4 Why an LLM judge, and only for per-claim support
+
+Gold labels say which passages support the **answer as a whole**. They don't say which passage supports each **sentence the system writes**. Matching cited ids against gold ids can't tell these two outputs apart:
+
+> **Good:** Diego Sinagra's father is Diego Maradona **[para 18]**. Maradona was signed by Barcelona in June 1982 **[para 2]**.
+>
+> **Bad:** Diego Sinagra's father is Diego Maradona **[para 2]**. Maradona was signed by Barcelona in June 1983 **[para 18]**.
+
+Both cite gold paragraphs {18, 2}, so id matching scores both as perfect. Only reading each claim against its cited passage catches the misattributed citations and the wrong date. The judge covers three cases that id matching can't:
+
+1. A gold passage cited for a claim it doesn't support (the main case)
+2. A claim with no real support next to a real citation, i.e. a hallucination
+3. A valid citation to a non-gold passage that states the same fact. One MultiHop-RAG article is evidence for 496 queries, and many articles repeat the same story.
+
+This is hard requirement 1 (every claim traces to a source), so without the judge that claim would rest on no measurement.
+
+**Judge design.**
+- **One narrow task:** "Does passage P support claim C? yes/no." No open-ended grading.
+- **A different model family from the generator**, and from any citation verifier inside S, so no model grades its own output.
+- **Validated:** agreement with about 50 hand-labelled (claim, passage) pairs is reported. If agreement is poor, the judge prompt is revised on tuning data and re-validated; the final agreement is reported either way.
+- **Reproducible:** temperature 0, verdicts cached in the raw outputs, so re-scoring needs no API calls.
+- **Limited scope:** run on S, B3 and C1, the systems whose citation quality is compared.
+
+**Rejected.** *Gold overlap only:* can't measure per-claim support, and penalises valid non-gold citations. *Judge only:* would make every number depend on a model when most can be exact. *Hand audit only:* similar labelling effort, covers only a sample, and isn't repeatable.
+
+### 3.5 Headline metrics fixed in advance
+
+The ⭐ metrics above are declared now, before any system exists. That prevents choosing, after the fact, whichever metric happens to show a gain.
+
+---
+
+## 4. Significance testing
+
+**Decision.**
+- **Paired bootstrap** (10,000 resamples over questions) gives a 95% confidence interval on the difference S − B3 for each headline metric, and on S − (S−x) for each ablation.
+- **McNemar's test** for per-question binary accuracy, S vs B3.
+- Only these **pre-declared comparisons** are tested, to limit false positives from many comparisons. Confidence intervals are reported whether or not a difference is significant.
+
+**Why.**
+- **Paired:** every system answers the same questions. Comparing per question removes variation from question difficulty, so a real gain is detectable with fewer questions than comparing two overall averages.
+- **Bootstrap:** it makes no assumption about the metric's distribution. That suits bounded or binary metrics (accuracy, coverage) and small samples, where a t-test's normality assumption is weak.
+- **McNemar's:** the standard paired test for "system A right / system B wrong" counts on the same items.
+- **Why test at all:** with 300 questions, a 3-point difference can be luck. A CI that excludes zero is what makes "S improves on B3" a defensible claim.
+
+---
+
+## 5. Label noise
+
+- Exclusion rules are fixed in advance (section 1.6).
+- Failure analysis tags each miss as a **system error** or a **label error**, and the observed label-error rate is reported.
+- Label noise affects every system equally on the same questions, so comparisons stay valid even though absolute scores are lowered.
+
+---
+
+## 6. Reproducibility
+
+- Temperature 0 for every LLM call.
+- Every LLM response is cached, keyed by a hash of (model, prompt, parameters).
+- Raw outputs per system and question are stored as JSONL (retrieved ids, assembled context ids, short answer, cited explanation, judge verdicts).
+- **`make eval`** rebuilds all metrics and tables from raw outputs **without API keys**. **`make eval-live`** regenerates the raw outputs.
+- Subset id lists, seeds, configs and dataset checksums (`scripts/datasets.sha256`) are committed.
+
+---
+
+## 7. Budget implication
+
+The estimate is about **14,000 LLM calls (about 70M tokens)** including tuning iterations, which is beyond free tiers. The generator, judge and embedding choices, and how the budget is met (paid small models, provider credits, or local models), are decided in the models ADR.
+
+---
+
+## Amendment to ADR-0001
+
+ADR-0001 stated that abstention is measured on both benchmarks, using MuSiQue-Full's unanswerable twins. Section 1.5 shows those twins are invalid in a pooled corpus (2,417 of 2,417 leak). **MuSiQue is evaluated on answerable questions only, and abstention is measured on MultiHop-RAG null queries only.**
+
+## Consequences
+
+**Positive**
+- Every reported number is reproducible from committed ids, seeds, configs and raw outputs.
+- The pass/fail requirements each have a direct measurement: coverage (requirement 2), per-claim support (requirement 1), and a fair, significance-tested comparison (requirement 3).
+- Floor and ceiling rows make the size of any gain interpretable.
+
+**Negative**
+- The LLM judge adds cost and a model dependency (mitigated by validation, caching and limited scope).
+- Abstention is measured on one benchmark only.
+- 300 and 200 eval questions can't resolve gains of a couple of points.
+
+## Open questions
+
+- The canonical-label mapping for MultiHop-RAG near-synonyms (fixed on the tuning set).
+- Judge and generator model choice, and budget: models ADR.
+- The ablation list and the short list of tuning decisions: method ADR.
+- Building the about 50 hand-labelled judge-validation pairs.
+
+## Anticipated challenges
+
+| Challenge | Answer |
+|---|---|
+| "Why not evaluate on all 2,556?" | About 59k calls, mostly near-duplicates (974 evidence groups). 300 independent questions give ±5.7 points worst case, and paired tests are tighter. Untouched questions allow a confirmation run. |
+| "Isn't 100 tuning questions too few?" | We choose among a handful of options, not train a model; 100 separates differences of about 10 points or more. IRCoT used the same 100. The real risk is too many configurations, and that's limited by a written list of tuning decisions. |
+| "Couldn't you have cherry-picked the subset?" | Selection rules and seeds were fixed before any system ran; id lists are committed; exclusions apply identically to every system. |
+| "Why an LLM judge when you have gold evidence?" | Gold says which passages support the answer, not which supports each sentence. Id matching scores a misattributed, wrong-date answer as perfect (the Diego Sinagra example). The judge is narrow, cross-family, validated against hand labels, and cached. |
+| "Why compare against hybrid + rerank, not just BM25?" | Beating weak baselines proves little; B3 is the strong standard practice. |
+| "Your accuracy is only X% above BM25." | F1 shows guessing reaches 53%, and C1 shows the ceiling. Gains are read relative to that range, and per type. |
+| "Why drop MuSiQue's unanswerable questions?" | In a pooled corpus their removed paragraph is still present (2,417 of 2,417), so the label is wrong. |
+| "Why equal token budget instead of equal k?" | Chunk sizes differ between systems, so equal k gives unequal evidence. |
+| "Is a 3-point gain real?" | Only if the paired-bootstrap CI excludes zero, and the CI is reported either way. |

@@ -171,7 +171,7 @@ Both cite gold paragraphs {18, 2}, so id matching scores both as perfect. Only r
 This is hard requirement 1 (every claim traces to a source), so without the judge that claim would rest on no measurement.
 
 **Judge design.**
-- **One narrow task:** "Does passage P support claim C? yes/no." No open-ended grading.
+- **One narrow task:** "Does passage P support claim C? yes/no." No open-ended grading. The judge sees the cited sentence within its chunk, so reference words like "He" can be resolved, but support is judged on the cited sentence (see ADR-0002, section 7).
 - **A different model family from the generator**, and from any citation verifier inside S, so no model grades its own output.
 - **Validated:** agreement with about 50 hand-labelled (claim, passage) pairs is reported. If agreement is poor, the judge prompt is revised on tuning data and re-validated; the final agreement is reported either way.
 - **Reproducible:** temperature 0, verdicts cached in the raw outputs, so re-scoring needs no API calls.

@@ -1,0 +1,470 @@
+{"id": "2hop__10122_18974", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__107185_64006", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__12039_11957", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__13353_17738", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__13353_85402", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__13539_13493", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__13548_13529", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__13574_13498", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__135963_486257", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__142130_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__142443_768138", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__144150_82341", "flags": ["7 duplicate question text"]}
+{"id": "2hop__15368_17873", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "6 final answer leaked in question text"]}
+{"id": "2hop__160092_80144", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__160223_58067", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__161151_50883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__16581_16525", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph", "3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__16581_16569", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__16632_110014", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__166824_185403", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__17508_17335", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__17854_17873", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)", "6 final answer leaked in question text"]}
+{"id": "2hop__189094_612080", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__194532_57594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__197470_271394", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__203985_524737", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__204146_850295", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__21075_5028", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__22885_160040", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__22885_36240", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__23297_23366", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__23459_22946", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__2416_53663", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__2416_86208", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__244193_461106", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__24441_36630", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__24648_192417", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "6 final answer leaked in question text"]}
+{"id": "2hop__24976_25002", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__256778_131879", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__25788_25839", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__25788_25855", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__25797_25839", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__25797_25855", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__259228_793698", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__273020_57594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__27650_27619", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__27650_27628", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__29191_80144", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__29367_29376", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__29368_29376", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__29606_600504", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__29893_29898", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__29893_29905", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__301587_233146", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__30384_30351", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__30390_36634", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__30390_92972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__310456_846599", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__31124_31122", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__3131_3300", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__31326_31270", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__32541_85460", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__33288_157788", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__35136_35117", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__35137_22943", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__354635_174222", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__35566_17873", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__37097_53663", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__37097_86208", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__37656_160040", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__37656_36240", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__384238_74735", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__39420_39345", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__40485_40501", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__40485_40502", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__41158_22946", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__42027_42004", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__42464_718451", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__433694_20273", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__444265_82341", "flags": ["7 duplicate question text"]}
+{"id": "2hop__450600_158262", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__45126_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__477492_240386", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__48033_90973", "flags": ["7 duplicate question text"]}
+{"id": "2hop__48776_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__49409_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__50087_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__51074_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__5190_64006", "flags": ["2 a step's answer not found in its own paragraph", "3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__520033_123956", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__52283_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__532383_768138", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__551235_310309", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__557496_57594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__57209_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__575188_342798", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__575282_114648", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__57543_158262", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__586343_83289", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__58691_192417", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "6 final answer leaked in question text"]}
+{"id": "2hop__593397_224832", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__59612_50883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__60229_1783", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__60229_38663", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__609313_20273", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__611538_152907", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__61714_42553", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__61714_52026", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__61714_53995", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__61714_80069", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__61714_89309", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__62020_158262", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__62311_62279", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__6265_718451", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__62951_64006", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__63982_768138", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__64175_90973", "flags": ["7 duplicate question text"]}
+{"id": "2hop__6735_6733", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__6736_6733", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__6744_6731", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__6745_6731", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__6750_6733", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__67660_158861", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__67660_67223", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__67660_81007", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__682872_516436", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__683203_72813", "flags": ["7 duplicate question text"]}
+{"id": "2hop__68590_27619", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__68590_27628", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__691455_64006", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__6956_192417", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "6 final answer leaked in question text"]}
+{"id": "2hop__70338_160040", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__70338_36240", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__706637_93362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__71016_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__71165_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__736167_74735", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__73921_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__739909_807845", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__74084_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__748615_123956", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__75207_365216", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__75207_46837", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__75207_53316", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__75207_7363", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__752214_639679", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__75714_148696", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__763380_74735", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__765180_123956", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__771727_93362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__780652_93362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__781079_9237", "flags": ["7 duplicate question text"]}
+{"id": "2hop__78401_158262", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__7855_7794", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__788306_131879", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__789398_74735", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__79875_84469", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__799936_20273", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__80546_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__808562_72813", "flags": ["7 duplicate question text"]}
+{"id": "2hop__809096_491515", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__81268_85407", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__815205_590407", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__820739_250752", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__825727_584042", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__82669_768138", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__82766_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__82910_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__829474_123956", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__83405_158262", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph"]}
+{"id": "2hop__83460_456238", "flags": ["2 a step's answer not found in its own paragraph", "6 final answer leaked in question text"]}
+{"id": "2hop__8347_8311", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__84847_148696", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__84937_148696", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__84971_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__85463_33311", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85463_50252", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85463_54688", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85463_66122", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85596_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85713_84469", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__85753_64503", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__86458_20273", "flags": ["1 final answer not found in supporting paragraphs", "2 a step's answer not found in its own paragraph", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__88149_807969", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__88632_67668", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__88953_64006", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__89460_75184", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__91248_84207", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__91667_67223", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__91667_81007", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__9174_9237", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__9223_9237", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "2hop__92385_2072", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "2hop__9238_9237", "flags": ["4 fewer than 2 distinct gold documents (titles)", "7 duplicate question text"]}
+{"id": "2hop__93145_54024", "flags": ["6 final answer leaked in question text"]}
+{"id": "2hop__9512_36630", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__102087_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__103180_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__103197_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__103254_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__103662_443779_52195", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "3hop1__104237_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__104996_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__105837_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__106042_64399_52278", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__106042_64399_53006", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__106042_64399_59680", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__106042_64399_62676", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__106688_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__106847_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__106864_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__107195_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__127716_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__127821_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__127837_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__145194_160545_60577", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__145194_160545_62931", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__145427_106426_157788", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__145924_131905_41948", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__146155_131905_41948", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__147162_131905_41948", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__157807_19788_15107", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__158139_19788_15107", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__159737_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__160324_131905_41948", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__161507_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__19768_19788_19761", "flags": ["4 fewer than 2 distinct gold documents (titles)"]}
+{"id": "3hop1__23444_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__241001_568433_47686", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__241001_568433_51423", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__248929_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__28404_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__305566_568433_47686", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__305566_568433_51423", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__30885_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__309596_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__373866_5189_63702", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__374018_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__376309_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__379315_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__390673_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__390673_228453_86925", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__446612_160545_60577", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__446612_160545_62931", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__462960_160545_60577", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__462960_160545_62931", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__465684_160545_60577", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__465684_160545_62931", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__46571_87694_64412", "flags": ["7 duplicate question text"]}
+{"id": "3hop1__475351_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__498954_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__507961_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__532517_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__53690_161697_85460", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__540585_568433_47686", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__540585_568433_51423", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__5544_34179_23375", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__572324_568433_47686", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__572324_568433_51423", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__582007_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__617062_127905_46894", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__622497_160088_85460", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__632623_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__640171_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__640171_228453_86925", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__64694_34179_23375", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__64957_87694_64412", "flags": ["7 duplicate question text"]}
+{"id": "3hop1__694534_160088_85460", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__707569_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__786067_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__786067_228453_86925", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__804367_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__818422_160545_60577", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__818422_160545_62931", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__823336_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__823336_228453_86925", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__831499_228453_10972", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__835193_160713_77246", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__865037_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__88707_91850_685675", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop1__92251_34179_23375", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__9285_5188_63702", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__9285_5188_6375", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop1__92991_73181_68042", "flags": ["7 duplicate question text"]}
+{"id": "3hop1__92991_78276_68042", "flags": ["7 duplicate question text"]}
+{"id": "3hop2__103871_20335_9331", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop2__11282_57233_56883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__125104_127483_10557", "flags": ["7 duplicate question text"]}
+{"id": "3hop2__125104_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__127483_125104_10557", "flags": ["7 duplicate question text"]}
+{"id": "3hop2__140194_16797_51068", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__140194_49541_51068", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__14253_76873_64554", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__14777_8533_9331", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop2__156850_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__158279_71753_70784", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__19639_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__20335_82856_9331", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop2__209741_89048_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__230_89048_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__28476_14777_9331", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop2__31398_2130_2232", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__326964_851134_7713", "flags": ["7 duplicate question text"]}
+{"id": "3hop2__368986_89048_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__43283_12039_93690", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__49541_121067_51068", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__49541_140712_51068", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__49541_140875_51068", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__565959_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__565959_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__569322_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__569322_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__57186_89048_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__57233_105140_56883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__57233_106716_56883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__57233_11282_56883", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__60649_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__607269_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__607269_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__655849_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__655849_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__65854_88342_58657", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__668732_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__668732_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__69814_76873_64554", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__6989_37759_74563", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__76623_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__76873_69814_64554", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__781093_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__781093_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__782397_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__782397_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__792915_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__792915_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__79978_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__802066_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__809962_89048_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__831456_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__831456_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__84553_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__851134_326964_7713", "flags": ["7 duplicate question text"]}
+{"id": "3hop2__855821_223623_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__855821_467331_162182", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__88342_93066_47738", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__88342_93066_90766", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__89048_228_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__89048_809962_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__89048_860687_66294", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_125104_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_156850_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_19639_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_60649_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_76623_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_79978_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_84553_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__90098_91678_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__91678_90098_10557", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__93066_88342_47738", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__93066_88342_90766", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "3hop2__9951_20335_9331", "flags": ["6 final answer leaked in question text"]}
+{"id": "3hop2__9988_73205_70784", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__105002_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__105401_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__105401_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__105688_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__105688_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__159467_725495_49925_267352", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__159467_725495_49925_349426", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__17192_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__17192_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__178366_229349_66759_75165", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__199362_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__199362_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__199881_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__199881_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__21282_692112_214799_259594", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__31050_725495_49925_267352", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__31050_725495_49925_349426", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__324759_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__324759_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__343844_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__343844_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__344155_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__344155_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__399219_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__436202_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "7 duplicate question text"]}
+{"id": "4hop1__436202_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)", "7 duplicate question text"]}
+{"id": "4hop1__443274_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__443274_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__625463_229349_66759_54221", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__638706_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__638706_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__638988_17130_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__638988_17130_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__668178_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__668178_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__690653_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__707078_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__707078_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__749065_698949_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__814776_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__814776_765799_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__833841_378185_282674_759393", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_46748", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_46894", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_48717", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_54974", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_67954", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_80286", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_80487", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_86588", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_87812", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_89859", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_49853_128008_92225", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_46748", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_46894", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_48717", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_54974", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_67954", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_80286", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_80487", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_86588", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_87812", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_89859", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__88342_75218_128008_92225", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__9002_698949_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__9007_698949_157828_239539", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop1__93601_46196_497223_15840", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_158279_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_158279_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_158985_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_158985_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_261673_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_261673_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_623626_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_623626_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_648517_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_648517_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_685934_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_685934_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_729371_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_729371_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__71753_73205_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_158279_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_158279_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_158985_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_158985_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_261673_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_261673_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_685934_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_729371_70784_61381", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop2__9988_729371_70784_79935", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__152056_698586_57596_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__152056_698586_89595_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__152056_698586_91248_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__312119_132409_146285_35031", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_145282_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_145922_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_146223_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_146281_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_157761_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__316459_41402_599212_13584", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__373573_132409_146285_35031", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__387712_132409_146285_35031", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__661103_698586_57596_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__661103_698586_89595_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__661103_698586_91248_54362", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__668721_132409_146285_35031", "flags": ["2 a step's answer not found in its own paragraph"]}
+{"id": "4hop3__710473_354093_254885_76356", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}
+{"id": "4hop3__827497_354093_254885_76356", "flags": ["3 bridge join weak (#k answer absent from next step's paragraph)"]}

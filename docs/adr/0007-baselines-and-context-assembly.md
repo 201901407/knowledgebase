@@ -1,6 +1,6 @@
 # ADR-0007: Baselines B1–B3, retrieval and context assembly
 
-- **Status:** Accepted
+- **Status:** Accepted (section 3's reranker and the chunk-size result revised by the tuning-set test in section 7)
 - **Depends on:** [ADR-0002](0002-document-chunk-model.md) (chunks, searchable text, coverage rule), [ADR-0003](0003-evaluation-protocol.md) (systems B1–B3, context metrics), [ADR-0004](0004-tech-stack.md) (OpenSearch, stage outputs), [ADR-0005](0005-models-and-budget.md) (evidence budget) and [ADR-0006](0006-retrieval-models-and-runtime.md) (models, driver, stored vectors, grid)
 
 ## Decision summary
@@ -111,12 +111,43 @@ ADR-0002 chooses the chunk target by B3's all-evidence coverage on the tuning se
 | **256** | 24.0% | 16.0% | **29.3%** | 52.9% | 57.0% | 0.596 |
 | 320 | 20.0% | 9.3% | 21.3% | 50.3% | 57.6% | 0.613 |
 
-- **Chosen: 256.** It has the highest B3 all-evidence coverage, so no tie-break was needed.
+- **Chosen: 256** with the base reranker. It has the highest B3 all-evidence coverage, so no tie-break was needed. *Superseded by section 7: with the large reranker, the choice is 128.*
 - **The margin is small.** 256 beats 128 by 2 of 75 questions, well within noise at this size. The rule was fixed in advance, so the choice is reproducible rather than optimal.
 - **What the numbers say about the baselines:**
   - Evidence recall is about twice all-evidence coverage. B3 usually finds *some* of a question's evidence but rarely *all* of it. That is the multi-document gap the context layer has to close.
   - Dense retrieval alone (B2) falls behind BM25 as chunks grow. MultiHop-RAG queries name sources, dates and entities, which keyword matching rewards.
   - The reranker improves ranking (MRR@10) more than it improves coverage.
+
+## 7. Revisited: B3's reranker
+
+### Question and rule (fixed before running)
+
+Is B3 as strong as standard practice allows? The MultiHop-RAG paper's own baseline reranks with `bge-reranker-large`.
+- B3 was re-run with `BAAI/bge-reranker-large` (revision `55611d7bca2a7133960a6d3b71e083071bbfc312`, safetensors, checksum-verified) at all three chunk sizes on the same tuning questions. Everything else was unchanged.
+- **Rule:** adopt the large reranker if its best B3 all-evidence coverage beats the base reranker's best by any margin. A stronger baseline only makes S's comparison more conservative. On a tie or worse, keep the base reranker. If it is adopted, the chunk size is re-chosen by section 5's rule.
+
+### Result
+
+All six B3 runs were cross-checked by the independent re-implementation, with no discrepancies.
+
+| Target | Reranker | All-evidence | Evidence recall | Hits@10 | MRR@10 | Time for 100 questions (Apple GPU) |
+|---|---|---|---|---|---|---|
+| 128 | base | 26.7% | 55.3% | 46.1% | 0.536 | about 1 min |
+| **128** | **large** | **30.7%** | 58.6% | 51.1% | 0.643 | 5.1 min |
+| 256 | base | 29.3% | 52.9% | 57.0% | 0.596 | about 2 min |
+| 256 | large | 26.7% | 56.0% | 62.2% | 0.698 | 9.8 min |
+| 320 | base | 21.3% | 50.3% | 57.6% | 0.613 | about 2 min |
+| 320 | large | 25.3% | 53.8% | 60.7% | 0.722 | about 10 min |
+
+### Decision
+
+- **B3's reranker is `bge-reranker-large`** (30.7% vs 29.3% best coverage). This amends ADR-0006 section 1.
+- **The chunk target is re-chosen as 128**: the large reranker's best size, by section 5's rule. It replaces the 256 result above.
+- **What is solid and what is noise:**
+  - The coverage margins (1 question between the two bests, 3 between 128 and 256 with the large reranker) are within noise at 75 questions. The rule settles them reproducibly.
+  - The ranking gains are not noise. The large reranker improves evidence recall by 3.1–3.5 points and MRR@10 by 0.10–0.11 **at every chunk size**. It is the better reranker on the measures that don't hinge on a few questions.
+- **Cost accepted:** reranking is about 5× slower. At the 128 target that is about 3 seconds per question on the Apple GPU. It is the same for B3 and every S variant that reranks.
+- The input limit is unchanged: the large reranker uses the same tokenizer and 512-token limit, so ADR-0006 section 3's truncation measurement still holds. Measured truncation at 128 is 0%.
 
 ## 6. What is recorded
 

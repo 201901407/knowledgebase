@@ -9,8 +9,8 @@ Each architectural decision is recorded here. Code and docs that depend on a dec
 | [0003](0003-evaluation-protocol.md) | Evaluation protocol | Accepted (amended by 0004, 0005, 0006) |
 | [0004](0004-tech-stack.md) | Tech stack and run model | Accepted (amended by 0005, 0006; open questions resolved by 0006, 0007) |
 | [0005](0005-models-and-budget.md) | Models, tokenizer and evidence budget | Accepted (amended by 0006) |
-| [0006](0006-retrieval-models-and-runtime.md) | Retrieval models, model runtime and tuning scope | Accepted |
-| [0007](0007-baselines-and-context-assembly.md) | Baselines B1–B3, retrieval and context assembly | Accepted |
+| [0006](0006-retrieval-models-and-runtime.md) | Retrieval models, model runtime and tuning scope | Accepted (reranker amended by 0007) |
+| [0007](0007-baselines-and-context-assembly.md) | Baselines B1–B3, retrieval and context assembly | Accepted (reranker and chunk size revised in its section 7) |
 
 ## Template
 

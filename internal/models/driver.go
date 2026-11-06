@@ -40,9 +40,10 @@ type Driver struct {
 // embedBatch is how many texts go in one request; the driver sorts within a request.
 const embedBatch = 2048
 
-// Start launches `python -I script modelsDir` and waits for its ready line.
-func Start(python, script, modelsDir string) (*Driver, error) {
-	cmd := exec.Command(python, "-I", script, modelsDir)
+// Start launches `python -I script modelsDir reranker` and waits for its ready line. reranker is
+// the reranker's directory name under modelsDir; the driver reports its pinned revision.
+func Start(python, script, modelsDir, reranker string) (*Driver, error) {
+	cmd := exec.Command(python, "-I", script, modelsDir, reranker)
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {

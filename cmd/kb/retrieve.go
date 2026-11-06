@@ -24,7 +24,7 @@ import (
 
 // infra holds the flags shared by commands that use the index and the model driver.
 type infra struct {
-	opensearch, python, driver, models *string
+	opensearch, python, driver, models, reranker *string
 }
 
 func addInfra(fs *flag.FlagSet) infra {
@@ -33,11 +33,12 @@ func addInfra(fs *flag.FlagSet) infra {
 		python:     fs.String("python", ".venv/bin/python", "Python for the model driver"),
 		driver:     fs.String("driver", "driver/driver.py", "model driver script"),
 		models:     fs.String("models", "data/models", "model files directory"),
+		reranker:   fs.String("reranker", "BAAI_bge-reranker-large", "reranker directory under -models (ADR-0007 section 7)"),
 	}
 }
 
 func (f infra) start() (*models.Driver, *search.Client, error) {
-	drv, err := models.Start(*f.python, *f.driver, *f.models)
+	drv, err := models.Start(*f.python, *f.driver, *f.models, *f.reranker)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -105,16 +106,16 @@ type RetrieveConfig struct {
 	EvidenceBudget   int               `json:"evidence_budget_tokens"`
 	Tokenizer        string            `json:"tokenizer"`
 	Embedder         string            `json:"embedder"`
-	Reranker         string            `json:"reranker"`
+	Reranker         string            `json:"reranker,omitempty"` // B3 only
 	Versions         map[string]string `json:"versions"`
 	Device           string            `json:"device"`
 	QueryInstruction string            `json:"query_instruction"`
 	BM25             string            `json:"bm25"`
 	Dense            string            `json:"dense"`
 	FirstStageDepth  int               `json:"first_stage_depth"`
-	Fusion           string            `json:"fusion"`
-	RRFK             int               `json:"rrf_k"`
-	RerankDepth      int               `json:"rerank_depth"`
+	Fusion           string            `json:"fusion,omitempty"`       // B3 only
+	RRFK             int               `json:"rrf_k,omitempty"`        // B3 only
+	RerankDepth      int               `json:"rerank_depth,omitempty"` // B3 only
 	Assembly         string            `json:"assembly"`
 }
 
@@ -160,6 +161,9 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit int, 
 		FirstStageDepth: systems.FirstStageDepth, Fusion: "reciprocal rank fusion in Go",
 		RRFK: systems.RRFK, RerankDepth: systems.RerankDepth,
 		Assembly: "final rank order; skip chunks that don't fit; continue",
+	}
+	if system != "B3" { // the hash covers only what can change this system's result (ADR-0004 section 4)
+		cfg.Reranker, cfg.Fusion, cfg.RRFK, cfg.RerankDepth = "", "", 0, 0
 	}
 	dir, err := runlog.Dir(runsDir, bench, system, cfg)
 	if err != nil {
@@ -337,7 +341,7 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 }
 
 func printContextHeader() {
-	fmt.Printf("  %-22s %4s %8s %7s %7s %7s %7s %6s %5s %8s\n", "", "n", "all-evid", "recall", "hits10", "mrr10", "ev.tok", "chunks", "docs", "rr.trunc")
+	fmt.Printf("  %-30s %4s %8s %7s %7s %7s %7s %6s %5s %8s\n", "", "n", "all-evid", "recall", "hits10", "mrr10", "ev.tok", "chunks", "docs", "rr.trunc")
 }
 
 func printContextRow(label string, ss []CScore) {
@@ -361,7 +365,7 @@ func printContextRow(label string, ss []CScore) {
 	if rr > 0 {
 		trunc = fmt.Sprintf("%6.2f%%", 100*tr/rr)
 	}
-	fmt.Printf("  %-22s %4d %7.1f%% %6.1f%% %6.1f%% %7.3f %7.0f %6.1f %5.1f %8s\n", label, len(ss),
+	fmt.Printf("  %-30s %4d %7.1f%% %6.1f%% %6.1f%% %7.3f %7.0f %6.1f %5.1f %8s\n", label, len(ss),
 		100*ae/n, 100*rc/n, 100*h/n, m/n, tok/n, ch/n, dc/n, trunc)
 }
 
@@ -394,7 +398,12 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 		if err := writeJSONL(filepath.Join(dir, "scores.jsonl"), ss); err != nil {
 			return err
 		}
-		printContextRow(fmt.Sprintf("%s %s chunk=%d", cfg.System, cfg.Bench, cfg.ChunkTarget), ss)
+		label := fmt.Sprintf("%s %s chunk=%d", cfg.System, cfg.Bench, cfg.ChunkTarget)
+		if cfg.System == "B3" {
+			r := cfg.Reranker[strings.LastIndex(cfg.Reranker, "-")+1:]
+			label += " rr=" + r[:strings.Index(r+"@", "@")]
+		}
+		printContextRow(label, ss)
 		byType := map[string][]CScore{}
 		var types []string
 		for _, s := range ss {

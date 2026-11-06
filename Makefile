@@ -28,11 +28,13 @@ build:
 ingest: build
 	$(KB) ingest -bench mhr -chunks 128,256,320
 
-## tune-chunks: B1-B3 retrieval on the MultiHop-RAG tuning split at every grid size, then score
-## (the chunk-size choice, ADR-0007 section 5; no API calls)
+## tune-chunks: B1-B3 retrieval on the MultiHop-RAG tuning split at every grid size, with both
+## candidate rerankers for B3, then score (ADR-0007 sections 5 and 7; no API calls)
 tune-chunks: build
-	for c in 128 256 320; do for s in B1 B2 B3; do \
-	  $(KB) eval -system $$s -bench mhr -split tuning -chunk $$c || exit 1; done; done
+	for c in 128 256 320; do for s in B1 B2; do \
+	  $(KB) eval -system $$s -bench mhr -split tuning -chunk $$c || exit 1; done; \
+	  for r in BAAI_bge-reranker-base BAAI_bge-reranker-large; do \
+	  $(KB) eval -system B3 -bench mhr -split tuning -chunk $$c -reranker $$r || exit 1; done; done
 	$(KB) score $$(ls -d runs/mhr/B[123]-*)
 
 ## eval: rebuild every metric from the committed raw outputs (no API keys, no models)

@@ -36,6 +36,9 @@ fetch_model BAAI/bge-base-en-v1.5 a5beb1e3e68b9ab74eb54cfd186867f64f240e1a \
   vocab.txt modules.json 1_Pooling/config.json
 fetch_model BAAI/bge-reranker-base 2cfc18c9415c912f9d8155881c133215df768a70 \
   config.json model.safetensors tokenizer.json tokenizer_config.json special_tokens_map.json
+# Candidate B3 reranker, tested on the tuning set (ADR-0007 section 3, revisited).
+fetch_model BAAI/bge-reranker-large 55611d7bca2a7133960a6d3b71e083071bbfc312 \
+  config.json model.safetensors tokenizer.json tokenizer_config.json special_tokens_map.json
 
 # Verify every fetched file against the committed checksums.
 cd "$DEST"

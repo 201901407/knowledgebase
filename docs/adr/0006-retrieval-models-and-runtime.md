@@ -9,7 +9,7 @@
 | Area | Decision |
 |---|---|
 | Embedding model | **`BAAI/bge-base-en-v1.5`** at revision `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a`: 768 dimensions, CLS pooling, L2-normalised. Queries get the model card's retrieval instruction; chunks get none. |
-| Reranker | **`BAAI/bge-reranker-base`** at revision `2cfc18c9415c912f9d8155881c133215df768a70`: a cross-encoder over (question, searchable chunk), one relevance logit |
+| Reranker | **`BAAI/bge-reranker-base`** at revision `2cfc18c9415c912f9d8155881c133215df768a70`: a cross-encoder over (question, searchable chunk), one relevance logit. **Amended by [ADR-0007 section 7](0007-baselines-and-context-assembly.md#7-revisited-b3s-reranker): `BAAI/bge-reranker-large` at `55611d7bca2a7133960a6d3b71e083071bbfc312`, chosen by a tuning-set test.** |
 | Weights | **safetensors only**, from the official BAAI repositories at the pinned revisions, checksum-verified. No pickle weights and no code from model repositories. |
 | Runtime | A **native Python process** with pinned `torch==2.14.1` and `transformers==5.20.2`. It uses the Apple GPU when present, otherwise the CPU, always fp32. OpenSearch stays in Docker. |
 | Model driver | The Python process is a **driver** with no logic: `kb` starts it as a child process and exchanges JSON lines over stdin and stdout. It only embeds and reranks the exact texts it is given. |

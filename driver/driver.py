@@ -9,7 +9,7 @@ Protocol: one JSON object per line on stdin, one reply per line on stdout.
   {"op": "embed", "texts": [...]}                -> {"vectors": [[...], ...], "truncated": n}
   {"op": "rerank", "query": q, "texts": [...]}   -> {"scores": [...], "truncated": n}
   any failure                                    -> {"error": "..."} and a non-zero exit
-Usage: python -I driver/driver.py <models_dir>
+Usage: python -I driver/driver.py <models_dir> [reranker_dir_name]
 """
 import json
 import os
@@ -23,7 +23,7 @@ import transformers  # noqa: E402
 from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer  # noqa: E402
 
 EMBEDDER = "BAAI_bge-base-en-v1.5"
-RERANKER = "BAAI_bge-reranker-base"
+DEFAULT_RERANKER = "BAAI_bge-reranker-large"  # ADR-0007 section 7
 MAX_LEN = 512
 BATCH = 16
 
@@ -52,8 +52,9 @@ def batches(lengths):
 
 def main():
     root = sys.argv[1]
+    reranker = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_RERANKER
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-    emb_path, rer_path = os.path.join(root, EMBEDDER), os.path.join(root, RERANKER)
+    emb_path, rer_path = os.path.join(root, EMBEDDER), os.path.join(root, reranker)
     check_pooling(emb_path)
     etok, emodel = load(emb_path, AutoModel)
     rtok, rmodel = load(rer_path, AutoModelForSequenceClassification)
@@ -62,8 +63,8 @@ def main():
     if rmodel.config.num_labels != 1:
         raise RuntimeError("reranker must output one relevance logit")
 
-    revisions = {n: open(os.path.join(root, n, "REVISION")).read().strip() for n in (EMBEDDER, RERANKER)}
-    send({"ready": True, "models": {"embedder": revisions[EMBEDDER], "reranker": revisions[RERANKER]},
+    revisions = {n: open(os.path.join(root, n, "REVISION")).read().strip() for n in (EMBEDDER, reranker)}
+    send({"ready": True, "models": {"embedder": revisions[EMBEDDER], "reranker": revisions[reranker]},
           "versions": {"torch": torch.__version__, "transformers": transformers.__version__,
                        "python": sys.version.split()[0]},
           "device": device.type})

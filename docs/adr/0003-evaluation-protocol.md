@@ -178,6 +178,7 @@ Every claim tracing to a supporting source is the system's central promise, so w
 - **Validated:** agreement with about 50 hand-labelled (claim, passage) pairs is reported. If agreement is poor, the judge prompt is revised on tuning data and re-validated; the final agreement is reported either way.
 - **Reproducible:** temperature 0, verdicts stored in the raw outputs, so re-scoring needs no API calls.
 - **Limited scope:** run on S, B3 and C1, the systems whose citation quality is compared.
+- **Every explanation sentence is judged, cited or not** (amended by [ADR-0008](0008-context-layer-method.md#6-abstention-and-citation-checks-decided)). A cited sentence is judged against the sentences it cites. An uncited sentence, typically a conclusion that combines cited facts ("Both reports portray Google as…"), is judged against all the sentences the answer cites. No rule exempts any sentence: whether a conclusion follows from the evidence needs language understanding, which is the judge's job. The deterministic uncited-sentence rate is still reported raw. The hand-labelled validation pairs include conclusion sentences, so the judge's agreement is measured on this case too.
 
 **Rejected.** *Gold overlap only:* can't measure per-claim support, and penalises valid non-gold citations. *Judge only:* would make every number depend on a model when most can be exact. *Hand audit only:* similar labelling effort, covers only a sample, and isn't repeatable.
 

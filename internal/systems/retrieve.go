@@ -13,7 +13,7 @@ import (
 const (
 	FirstStageDepth = 50 // BM25 top-k and dense top-k
 	RRFK            = 60 // reciprocal rank fusion constant
-	RerankDepth     = 50 // fused candidates passed to the reranker
+	RerankDepth     = 50 // default number of fused candidates passed to the reranker
 )
 
 // QueryInstruction is the embedder's retrieval instruction for queries (ADR-0006 section 1).
@@ -41,10 +41,11 @@ type Result struct {
 
 // Retriever runs B1, B2 or B3 against one index.
 type Retriever struct {
-	System string // "B1", "B2" or "B3"
-	Index  *kbindex.Index
-	ES     *search.Client
-	Rer    models.Reranker
+	System      string // "B1", "B2" or "B3"
+	RerankDepth int    // B3: fused candidates reranked (ADR-0007 section 3)
+	Index       *kbindex.Index
+	ES          *search.Client
+	Rer         models.Reranker
 }
 
 // Retrieve runs the system for one question. qvec is the question's embedding (with the query
@@ -122,7 +123,7 @@ func Fuse(bm, dn []search.Hit, k int) []Candidate {
 
 func (r *Retriever) hybrid(question string, bm, dn []search.Hit) (Result, error) {
 	fused := Fuse(bm, dn, RRFK)
-	top := fused[:min(RerankDepth, len(fused))]
+	top := fused[:min(r.RerankDepth, len(fused))]
 	texts := make([]string, len(top))
 	for i, c := range top {
 		texts[i] = r.Index.Text(c.Chunk)

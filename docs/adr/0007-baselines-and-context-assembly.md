@@ -149,6 +149,10 @@ All six B3 runs were cross-checked by the independent re-implementation, with no
 - **Cost accepted:** reranking is about 5× slower. At the 128 target that is about 3 seconds per question on the Apple GPU. It is the same for B3 and every S variant that reranks.
 - The input limit is unchanged: the large reranker uses the same tokenizer and 512-token limit, so ADR-0006 section 3's truncation measurement still holds. Measured truncation at 128 is 0%.
 
+### Rerank depth 100 (tested, not adopted)
+
+Reranking every fused candidate (depth 100) instead of the top 50 was tested on the tuning split by the same any-margin rule. It tied: 30.7% at 128 tokens both ways. It also took about 1.6× as long, so depth stays 50. With chunk size, reranker strength and rerank depth tested, B3's remaining misses are structural to single-query retrieval (ADR-0008).
+
 ## 6. What is recorded
 
 `runs/<benchmark>/<system>-<config_hash>/retrieve.jsonl`, one line per question:

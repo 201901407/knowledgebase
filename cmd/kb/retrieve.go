@@ -129,7 +129,7 @@ type RetrieveRecord struct {
 
 func isRetrieval(system string) bool { return system == "B1" || system == "B2" || system == "B3" }
 
-func runRetrieveEval(system, bench, splitName string, chunk, budget, limit int, dataDir, splitsDir, runsDir string, inf infra) error {
+func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rerankDepth int, dataDir, splitsDir, runsDir string, inf infra) error {
 	set, err := loadSet(dataDir, bench, splitName)
 	if err != nil {
 		return err
@@ -159,7 +159,7 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit int, 
 		BM25:            "match on searchable text; english analyser; k1=1.2 b=0.75 (defaults)",
 		Dense:           "exact knn_score cosinesimil over every chunk vector",
 		FirstStageDepth: systems.FirstStageDepth, Fusion: "reciprocal rank fusion in Go",
-		RRFK: systems.RRFK, RerankDepth: systems.RerankDepth,
+		RRFK: systems.RRFK, RerankDepth: rerankDepth,
 		Assembly: "final rank order; skip chunks that don't fit; continue",
 	}
 	if system != "B3" { // the hash covers only what can change this system's result (ADR-0004 section 4)
@@ -202,7 +202,7 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit int, 
 		}
 		qvecs = vecs
 	}
-	r := &systems.Retriever{System: system, Index: ix, ES: es, Rer: drv}
+	r := &systems.Retriever{System: system, RerankDepth: rerankDepth, Index: ix, ES: es, Rer: drv}
 	for i, q := range todo {
 		res, err := r.Retrieve(q.Text, qvecs[i])
 		if err != nil {
@@ -402,6 +402,7 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 		if cfg.System == "B3" {
 			r := cfg.Reranker[strings.LastIndex(cfg.Reranker, "-")+1:]
 			label += " rr=" + r[:strings.Index(r+"@", "@")]
+			label += fmt.Sprintf(" d=%d", cfg.RerankDepth)
 		}
 		printContextRow(label, ss)
 		byType := map[string][]CScore{}

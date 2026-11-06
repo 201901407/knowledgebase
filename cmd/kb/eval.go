@@ -67,10 +67,11 @@ func runEval(args []string) error {
 	splitsDir := fs.String("splits", "data/splits", "id list directory")
 	runsDir := fs.String("runs", "runs", "run output directory")
 	inf := addInfra(fs)
+	rerankDepth := fs.Int("rerank-depth", systems.RerankDepth, "B3: fused candidates reranked (ADR-0007 section 3)")
 	fs.Parse(args)
 
 	if isRetrieval(*system) {
-		return runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *dataDir, *splitsDir, *runsDir, inf)
+		return runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *rerankDepth, *dataDir, *splitsDir, *runsDir, inf)
 	}
 
 	if *system != "C1" {

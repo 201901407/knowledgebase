@@ -146,3 +146,10 @@ func RuleNeed(anchors, needs []string) string {
 	}
 	return strings.Join(missing, " ")
 }
+
+// Names reports whether text contains phrase as whole words, ignoring case, punctuation and
+// spacing (the same test as an anchor's "covered"). An empty phrase is never named.
+func Names(text, phrase string) bool {
+	p := normAnchor(phrase)
+	return strings.TrimSpace(p) != "" && strings.Contains(normAnchor(text), p)
+}

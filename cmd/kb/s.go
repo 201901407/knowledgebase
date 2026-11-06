@@ -23,6 +23,7 @@ import (
 type sParams struct {
 	bench, split, model, baseURL, keyEnv, effort string
 	chunk, budget, limit, depth, maxTok          int
+	ablation                                     string // "" for S itself (ADR-0008 section 7)
 	dataDir, splitsDir, runsDir                  string
 	inf                                          infra
 }
@@ -53,25 +54,29 @@ type PlanRecord struct {
 	At    string       `json:"at"`
 }
 
-// SQueryResult is one of S's searches for a question.
-type SQueryResult struct {
-	systems.Query
-	systems.Result
-}
-
 // SRecord is one line of S's retrieve.jsonl (ADR-0007 section 6, ADR-0008 sections 2-3).
 type SRecord struct {
-	QID             string         `json:"qid"`
-	Plan            systems.Plan   `json:"plan"`
-	Queries         []SQueryResult `json:"queries"`
-	Ranked          []string       `json:"ranked"` // round-robin order, before the budget
-	Context         answer.Context `json:"context"`
-	RerankTruncated int            `json:"rerank_truncated"`
-	Reranked        int            `json:"reranked"`
-	At              string         `json:"at"`
+	QID             string                `json:"qid"`
+	Plan            systems.Plan          `json:"plan"`
+	Queries         []systems.QueryResult `json:"queries"` // the searches assembled from
+	Ranked          []string              `json:"ranked"`  // assembly order, before the budget
+	Context         answer.Context        `json:"context"`
+	RerankTruncated int                   `json:"rerank_truncated"`
+	Reranked        int                   `json:"reranked"`
+	At              string                `json:"at"`
 }
 
-// runSEval runs S's split and retrieve stages and returns the retrieve run directory and index.
+// sAssembly describes each variant's assembly in its run config.
+var sAssembly = map[string]string{
+	"":                        "round-robin over per-query reranked lists (needs, rule need, original last); skip repeats and chunks that don't fit; continue",
+	systems.AblRoundRobin:     "every query's reranked candidates pooled by reranker score, each chunk once at its best; skip chunks that don't fit; continue",
+	systems.AblOriginal:       "round-robin over per-query reranked lists without the original question (kept if it is the only query); skip repeats and chunks that don't fit; continue",
+	systems.AblAnchors:        "round-robin over per-query reranked lists without the rule need; skip repeats and chunks that don't fit; continue",
+	systems.AblPerNeedScoring: "round-robin over per-query lists, each reranked against the whole question; skip repeats and chunks that don't fit; continue",
+}
+
+// runSEval runs S's (or an S ablation's) split and retrieve stages and returns the retrieve run
+// directory and index. Re-assembly ablations read S's recorded lists instead of searching.
 func runSEval(p sParams) (string, *kbindex.Index, error) {
 	set, err := loadSet(p.dataDir, p.bench, p.split)
 	if err != nil {
@@ -138,7 +143,17 @@ func runSEval(p sParams) (string, *kbindex.Index, error) {
 		Assembly: "round-robin over per-query reranked lists (needs, rule need, original last); skip repeats and chunks that don't fit; continue",
 		Plan:     filepath.Base(planDir), PlanRules: systems.PlanRulesVersion,
 	}
-	dir, err := runlog.Dir(p.runsDir, p.bench, "S", cfg)
+	var base map[string]SRecord
+	if systems.Reassembled(p.ablation) {
+		bdir := filepath.Join(p.runsDir, p.bench, "S-"+runlog.Hash(cfg)) // S with the same settings
+		if base, err = readSRecords(bdir); err != nil {
+			return "", nil, fmt.Errorf("ablation %s re-assembles S's recorded lists; run S first: %w", p.ablation, err)
+		}
+	}
+	if p.ablation != "" {
+		cfg.System, cfg.Assembly = "S-"+p.ablation, sAssembly[p.ablation]
+	}
+	dir, err := runlog.Dir(p.runsDir, p.bench, cfg.System, cfg)
 	if err != nil {
 		return "", nil, err
 	}
@@ -159,37 +174,56 @@ func runSEval(p sParams) (string, *kbindex.Index, error) {
 		todo = append(todo, q)
 		pl := systems.BuildPlan(q.Text, raw[q.ID])
 		plans[q.ID] = pl
-		for _, qu := range pl.Queries {
-			texts = append(texts, systems.QueryInstruction+qu.Text)
+		if base == nil {
+			for _, qu := range pl.Queries {
+				texts = append(texts, systems.QueryInstruction+qu.Text)
+			}
 		}
 	}
-	fmt.Fprintf(os.Stderr, "S %s %s chunk=%d d=%d: %d done, %d to go (%d queries) -> %s\n",
-		p.bench, p.split, p.chunk, p.depth, st.Len(), len(todo), len(texts), dir)
-	vecs, trunc, err := drv.Embed(texts)
-	if err != nil {
-		return "", nil, err
-	}
-	if trunc > 0 {
-		return "", nil, fmt.Errorf("%d queries exceed the embedder's input limit", trunc)
+	fmt.Fprintf(os.Stderr, "%s %s %s chunk=%d d=%d: %d done, %d to go (%d queries) -> %s\n",
+		cfg.System, p.bench, p.split, p.chunk, p.depth, st.Len(), len(todo), len(texts), dir)
+	var vecs [][]float32
+	if len(texts) > 0 {
+		var trunc int
+		if vecs, trunc, err = drv.Embed(texts); err != nil {
+			return "", nil, err
+		}
+		if trunc > 0 {
+			return "", nil, fmt.Errorf("%d queries exceed the embedder's input limit", trunc)
+		}
 	}
 
 	r := &systems.Retriever{System: "B3", RerankDepth: p.depth, Index: ix, ES: es, Rer: drv} // B3's pipeline per query
 	v := 0
 	for i, q := range todo {
 		rec := SRecord{QID: q.ID, Plan: plans[q.ID]}
-		var lists [][]string
-		for _, qu := range rec.Plan.Queries {
-			res, err := r.Retrieve(qu.Text, vecs[v]) // reranked against this query (ADR-0008 section 2)
-			v++
-			if err != nil {
-				return "", nil, fmt.Errorf("%s: %w", q.ID, err)
+		var qrs []systems.QueryResult
+		if base != nil {
+			b, ok := base[q.ID]
+			if !ok {
+				return "", nil, fmt.Errorf("%s: no S record to re-assemble; run S first", q.ID)
 			}
-			rec.Queries = append(rec.Queries, SQueryResult{qu, res})
-			rec.RerankTruncated += res.RerankTruncated
-			rec.Reranked += len(res.Ranked)
-			lists = append(lists, res.Ranked)
+			qrs = b.Queries
+		} else {
+			for _, qu := range rec.Plan.Queries {
+				against := qu.Text // reranked against this query (ADR-0008 section 2)
+				if p.ablation == systems.AblPerNeedScoring {
+					against = q.Text
+				}
+				res, err := r.RetrieveAgainst(qu.Text, against, vecs[v])
+				v++
+				if err != nil {
+					return "", nil, fmt.Errorf("%s: %w", q.ID, err)
+				}
+				qrs = append(qrs, systems.QueryResult{Query: qu, Result: res})
+			}
 		}
-		rec.Ranked = systems.RoundRobin(lists)
+		rec.Queries = systems.Kept(p.ablation, qrs)
+		for _, qr := range rec.Queries {
+			rec.RerankTruncated += qr.RerankTruncated
+			rec.Reranked += len(qr.Ranked)
+		}
+		rec.Ranked = systems.Assemble(p.ablation, rec.Queries)
 		ps := make([]answer.Passage, len(rec.Ranked))
 		for j, id := range rec.Ranked {
 			if ps[j], err = ix.Passage(id); err != nil {
@@ -206,6 +240,23 @@ func runSEval(p sParams) (string, *kbindex.Index, error) {
 		}
 	}
 	return dir, ix, nil
+}
+
+// readSRecords loads an S run's retrieve records by question id.
+func readSRecords(dir string) (map[string]SRecord, error) {
+	if _, err := os.Stat(filepath.Join(dir, "retrieve.jsonl")); err != nil {
+		return nil, err
+	}
+	recs := map[string]SRecord{}
+	err := runlog.Read(dir, "retrieve", func(line []byte) error {
+		var r SRecord
+		if err := json.Unmarshal(line, &r); err != nil {
+			return err
+		}
+		recs[r.QID] = r
+		return nil
+	})
+	return recs, err
 }
 
 // planStage records one split reply per question (resumable; ADR-0004 section 4).

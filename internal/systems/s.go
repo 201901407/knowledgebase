@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"sort"
 	"strings"
 )
 
@@ -119,4 +120,79 @@ func RoundRobin(lists [][]string) []string {
 			return out
 		}
 	}
+}
+
+// QueryResult is one of S's searches for a question and what it returned.
+type QueryResult struct {
+	Query
+	Result
+}
+
+// Ablations of S, each removing exactly one part (ADR-0008 section 7). The system id of an
+// ablation run is "S-" + its name.
+const (
+	AblPerNeedScoring = "per-need-scoring"  // each query's candidates reranked against the whole question
+	AblRoundRobin     = "round-robin"       // all reranked candidates pooled and sorted by reranker score
+	AblOriginal       = "original-question" // the original-question query dropped
+	AblAnchors        = "anchor-check"      // the rule need dropped
+)
+
+// Ablations lists the valid ablation names.
+var Ablations = []string{AblPerNeedScoring, AblRoundRobin, AblOriginal, AblAnchors}
+
+// Reassembled reports whether an ablation only re-assembles S's recorded per-query lists
+// (no new searches or reranking).
+func Reassembled(ablation string) bool {
+	return ablation == AblRoundRobin || ablation == AblOriginal || ablation == AblAnchors
+}
+
+// Kept returns the searches an S variant assembles from: all of them, or all but the
+// original-question query or the rule need for those ablations. A query that is the plan's
+// only one (the fallback) is always kept, since nothing would remain without it.
+func Kept(ablation string, qrs []QueryResult) []QueryResult {
+	drop := map[string]string{AblOriginal: "original", AblAnchors: "rule"}[ablation]
+	if drop == "" || len(qrs) == 1 {
+		return qrs
+	}
+	var out []QueryResult
+	for _, q := range qrs {
+		if q.Kind != drop {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// Assemble orders the chunks S offers to answer.Build: round-robin over the per-query lists
+// (section 3), or, for the S - round-robin ablation, every reranked candidate pooled by
+// reranker score, ties by chunk id, each chunk once at its best score.
+func Assemble(ablation string, qrs []QueryResult) []string {
+	if ablation != AblRoundRobin {
+		lists := make([][]string, len(qrs))
+		for i, q := range qrs {
+			lists[i] = q.Ranked
+		}
+		return RoundRobin(lists)
+	}
+	best := map[string]float64{}
+	for _, q := range qrs {
+		for _, c := range q.Candidates {
+			if c.Rerank != nil {
+				if s, ok := best[c.Chunk]; !ok || *c.Rerank > s {
+					best[c.Chunk] = *c.Rerank
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(best))
+	for id := range best {
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if best[out[i]] != best[out[j]] {
+			return best[out[i]] > best[out[j]]
+		}
+		return out[i] < out[j]
+	})
+	return out
 }

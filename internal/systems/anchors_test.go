@@ -55,3 +55,19 @@ func TestRuleNeed(t *testing.T) {
 		t.Errorf("split across needs: got %q", got)
 	}
 }
+
+func TestNames(t *testing.T) {
+	for _, c := range []struct {
+		text, phrase string
+		want         bool
+	}{
+		{"What did TechCrunch report on OpenAI?", "TechCrunch", true},
+		{"the independent life and style view", "The Independent - Life and Style", true}, // punctuation and case ignored
+		{"Techcrunchy news", "TechCrunch", false},                                         // whole words only
+		{"anything", "", false}, // an empty source names nothing
+	} {
+		if got := Names(c.text, c.phrase); got != c.want {
+			t.Errorf("Names(%q, %q) = %v, want %v", c.text, c.phrase, got, c.want)
+		}
+	}
+}

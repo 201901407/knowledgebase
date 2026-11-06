@@ -243,6 +243,44 @@ type CScore struct {
 	Docs           int     `json:"context_docs"`
 	RerankTrunc    int     `json:"rerank_truncated"`
 	Reranked       int     `json:"reranked"`
+	Miss           *Misses `json:"missing_facts,omitempty"` // S runs only (ADR-0008 section 3)
+}
+
+// Misses locates each gold fact missing from an S context (ADR-0008 section 3), checked in
+// this order: Budget, the fact is in some query's reranked list but didn't fit; Retrieval, no
+// list has it but a need names the fact's document (its source or title, as whole words);
+// Split, no list has it and no need names its document. The original-question query names
+// every document, so it never counts as a need here.
+type Misses struct {
+	Budget    int `json:"budget"`
+	Retrieval int `json:"retrieval"`
+	Split     int `json:"split"`
+}
+
+func locateMisses(q *corpus.Question, set *corpus.Set, ctx, listed []corpus.Span, needs []string, text func(string) string) *Misses {
+	var m Misses
+	inCtx := metrics.Covered(q.Gold, ctx, text)
+	inList := metrics.Covered(q.Gold, listed, text)
+	for i, g := range q.Gold {
+		if inCtx[i] {
+			continue
+		}
+		if inList[i] {
+			m.Budget++
+			continue
+		}
+		d := set.Docs[g.DocID]
+		named := false
+		for _, n := range needs {
+			named = named || systems.Names(n, d.Source) || systems.Names(n, d.Title)
+		}
+		if named {
+			m.Retrieval++
+		} else {
+			m.Split++
+		}
+	}
+	return &m
 }
 
 // chunkSpans rebuilds chunk ids' byte spans with the run's chunk target (deterministic).
@@ -313,6 +351,11 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 			Candidates      []struct {
 				Rerank *float64 `json:"rerank"`
 			} `json:"candidates"`
+			Queries []struct { // S records only
+				Text   string   `json:"text"`
+				Kind   string   `json:"kind"`
+				Ranked []string `json:"ranked"`
+			} `json:"queries"`
 		}
 		if err := json.Unmarshal(line, &r); err != nil {
 			return err
@@ -344,9 +387,24 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 				reranked++
 			}
 		}
-		out = append(out, CScore{Key: q.Bench + "/" + q.ID, Type: q.Type, AllEvidence: m.AllEvidence, Recall: m.Recall,
+		sc := CScore{Key: q.Bench + "/" + q.ID, Type: q.Type, AllEvidence: m.AllEvidence, Recall: m.Recall,
 			Hits10: m.Hits10, MRR10: m.MRR10, EvidenceTokens: r.Context.EvidenceTokens, Chunks: len(ctx),
-			Docs: len(docs), RerankTrunc: r.RerankTruncated, Reranked: reranked})
+			Docs: len(docs), RerankTrunc: r.RerankTruncated, Reranked: reranked}
+		if len(r.Queries) > 0 {
+			var listedIDs, needs []string
+			for _, qu := range r.Queries {
+				listedIDs = append(listedIDs, qu.Ranked...)
+				if qu.Kind != "original" {
+					needs = append(needs, qu.Text)
+				}
+			}
+			listed, err := cs.spans(listedIDs)
+			if err != nil {
+				return err
+			}
+			sc.Miss = locateMisses(q, set, ctx, listed, needs, text)
+		}
+		out = append(out, sc)
 		return nil
 	})
 	return cfg, out, total, err
@@ -411,7 +469,7 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 			return err
 		}
 		label := fmt.Sprintf("%s %s chunk=%d", cfg.System, cfg.Bench, cfg.ChunkTarget)
-		if cfg.System == "S" {
+		if strings.HasPrefix(cfg.System, "S") {
 			label += fmt.Sprintf(" d=%d", cfg.RerankDepth)
 		}
 		if cfg.System == "B3" {
@@ -431,6 +489,17 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 		sort.Strings(types)
 		for _, t := range types {
 			printContextRow("    "+t, byType[t])
+		}
+		var ms Misses
+		for _, s := range ss {
+			if s.Miss != nil {
+				ms.Budget, ms.Retrieval, ms.Split = ms.Budget+s.Miss.Budget, ms.Retrieval+s.Miss.Retrieval, ms.Split+s.Miss.Split
+			}
+		}
+		if n := ms.Budget + ms.Retrieval + ms.Split; n > 0 {
+			pc := func(x int) float64 { return 100 * float64(x) / float64(n) }
+			fmt.Printf("    missing facts %d: budget %d (%.0f%%), retrieval %d (%.0f%%), split %d (%.0f%%)\n",
+				n, ms.Budget, pc(ms.Budget), ms.Retrieval, pc(ms.Retrieval), ms.Split, pc(ms.Split))
 		}
 		if total-len(ss) > 0 {
 			fmt.Printf("    (%d of %d questions have no gold evidence and are not scored)\n", total-len(ss), total)

@@ -51,6 +51,12 @@ type Retriever struct {
 // Retrieve runs the system for one question. qvec is the question's embedding (with the query
 // instruction); B1 ignores it.
 func (r *Retriever) Retrieve(question string, qvec []float32) (Result, error) {
+	return r.RetrieveAgainst(question, question, qvec)
+}
+
+// RetrieveAgainst searches with query but has B3's reranker score candidates against rerankText
+// (the whole question, for the S - per-need scoring ablation, ADR-0008 section 7).
+func (r *Retriever) RetrieveAgainst(question, rerankText string, qvec []float32) (Result, error) {
 	var bm, dn []search.Hit
 	var err error
 	if r.System == "B1" || r.System == "B3" {
@@ -69,7 +75,7 @@ func (r *Retriever) Retrieve(question string, qvec []float32) (Result, error) {
 	case "B2":
 		return fromList(dn, false), nil
 	case "B3":
-		return r.hybrid(question, bm, dn)
+		return r.hybrid(rerankText, bm, dn)
 	}
 	return Result{}, fmt.Errorf("unknown retrieval system %q", r.System)
 }
@@ -121,14 +127,14 @@ func Fuse(bm, dn []search.Hit, k int) []Candidate {
 	return cs
 }
 
-func (r *Retriever) hybrid(question string, bm, dn []search.Hit) (Result, error) {
+func (r *Retriever) hybrid(rerankText string, bm, dn []search.Hit) (Result, error) {
 	fused := Fuse(bm, dn, RRFK)
 	top := fused[:min(r.RerankDepth, len(fused))]
 	texts := make([]string, len(top))
 	for i, c := range top {
 		texts[i] = r.Index.Text(c.Chunk)
 	}
-	scores, trunc, err := r.Rer.Rerank(question, texts)
+	scores, trunc, err := r.Rer.Rerank(rerankText, texts)
 	if err != nil {
 		return Result{}, err
 	}

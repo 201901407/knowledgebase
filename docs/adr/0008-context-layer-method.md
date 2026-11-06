@@ -109,6 +109,16 @@ Because each need is guaranteed slots, a gold fact still missing from S's contex
 
 Which need "covers" a fact is judged on the generated need's text against the gold fact's article and content. The exact matching rule is fixed with the failure-analysis code, before the eval run.
 
+**The rule (fixed before the eval run).** Each gold fact missing from the context (by the coverage rule, ADR-0007 section 5) is placed by the first test that holds:
+1. **Budget sharing:** the fact is in some query's reranked list but not in the context.
+2. **Retrieval:** no list has it, but a need *names the fact's document*, meaning it contains the document's source or title as whole words, ignoring case, punctuation and spacing (the same test as an anchor being covered, section 8).
+3. **Splitting:** no list has it, and no need names its document.
+
+"Needs" here are the LLM needs and the rule need. The original question names every document, so counting it would leave the splitting row empty by construction.
+- The test is on names, not content. MultiHop-RAG questions identify each fact by its source, and MuSiQue facts by the paragraph's title entity, so a need that names the document was aimed at it. A content-overlap test would need a similarity threshold, which is one more knob.
+- **Known limitation:** a need that names the right source but asks for a different fact from it counts as aimed at the fact, so it is placed under retrieval, not splitting.
+- On MuSiQue, a second-hop paragraph is usually named by an entity the question doesn't contain, so those misses land under splitting. That is the sequential limitation (section 4) showing up where expected.
+
 ## 4. No coverage check or re-search (decided)
 
 ### Decision
@@ -154,6 +164,28 @@ Each removes exactly one part of S. All except the generation-side one are retri
 | *Optional:* S − LLM split | Needs come from the anchor rules only | whether the LLM is needed at all | new searches; run only if time allows once everything else is verified |
 
 The brief needs only one ablation. These were kept because three of them are free and the per-need scoring ablation tests the main diagnosis directly.
+
+How the ablations are run:
+- Each is recorded as its own system, `S-<name>` (for example `S-round-robin`), with S's settings otherwise unchanged.
+- The re-assembly ablations read the recorded lists of the S run with the same settings, so they can't drift from it.
+- *S − original question* keeps the original question when it is the only query: that happens when the split reply was unusable and S fell back to the question alone. Without it nothing would be searched, and that wouldn't be removing a safety net.
+- The pooled ablation (*S − round-robin*) ranks each chunk at its best reranker score across the queries; ties go by chunk id.
+
+### Result on the tuning split; generation-side ablation chosen
+
+75 answerable tuning questions, depth 20. All runs were cross-checked by an independent re-implementation, with no discrepancies.
+
+| System | All-evidence coverage | Change vs S | Evidence recall |
+|---|---|---|---|
+| S | 46.7% | | 71.1% |
+| S − per-need scoring | 37.3% | **−9.3** | 61.9% |
+| S − round-robin | 42.7% | −4.0 | 66.4% |
+| S − original question | 44.0% | −2.7 | 69.6% |
+| S − anchor check | 46.7% | 0.0 | 71.1% |
+
+**Decision: the generation-side ablation is S − per-need scoring**, the largest all-evidence drop. That supports the diagnosis that B3 scored candidates against the wrong text.
+- The anchor check adds nothing to coverage on the tuning split.
+- It is kept in S anyway: S was fixed before the ablations ran, and dropping it now would be a choice made on these results. The eval ablation reports whether it helps there.
 
 ### Tuning list
 

@@ -154,7 +154,13 @@ Both benchmarks give us gold evidence (MultiHop-RAG: verbatim facts with source 
 
 ### 3.3 Answer normalisation
 
-MultiHop-RAG labels are inconsistent (`Yes` 782 / `no` 536 / `No` 25, plus near-synonyms like "Consistent", "Consistency", "Agreement"). Lower-casing and punctuation stripping are applied to every system. Any mapping of near-synonym labels to canonical classes is **fixed on the tuning set before the eval run** and applied identically to all systems.
+MultiHop-RAG labels are inconsistent (`Yes` 782 / `no` 536 / `No` 25, plus near-synonyms like "Consistent", "Consistency", "Agreement"). Lower-casing and punctuation stripping are applied to every system. ~~Any mapping of near-synonym labels to canonical classes is fixed on the tuning set before the eval run.~~
+
+**Decided: no label mapping.** Answers are compared after lower-casing and punctuation stripping only. Comparison and temporal questions whose label is something other than Yes or No are counted, and accuracy is also reported without them.
+- **Why not a mapping:** a list of words that count as Yes or No would be written by reading this one benchmark's labels. That is hand-fitting the metric to the dataset. The tuning set can't ground it either: it holds 2 such labels, against about 100 in the full set.
+- **Why the comparison stays fair:** every system is scored against the same labels, so off-format labels lower all systems alike and don't favour any of them. The paired S − B3 difference is unbiased, though noisier.
+- **What readers see:** the separate count and the accuracy without those questions show how much accuracy goes to label wording. That is a property of the benchmark, not of any system.
+- The rule uses only the question type and the label's form, not a word list.
 
 ### 3.4 Why an LLM judge, and only for per-claim support
 
@@ -245,7 +251,7 @@ ADR-0001 stated that abstention is measured on both benchmarks, using MuSiQue-Fu
 
 ## Open questions
 
-- The canonical-label mapping for MultiHop-RAG near-synonyms (fixed on the tuning set).
+- ~~The canonical-label mapping for MultiHop-RAG near-synonyms.~~ Decided in section 3.3: no mapping.
 - Judge and generator model choice, and budget: models ADR.
 - The ablation list and the short list of tuning decisions: method ADR.
 - Building the about 50 hand-labelled judge-validation pairs.

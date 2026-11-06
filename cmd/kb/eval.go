@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	"kb/internal/answer"
@@ -61,6 +63,7 @@ func runEval(args []string) error {
 	splitName := fs.String("split", "tuning", "split: tuning or eval")
 	system := fs.String("system", "C1", "system id: C1, B1/B2/B3 (ADR-0007) or S (ADR-0008); B and S run the retrieve stage")
 	gen := fs.Bool("generate", false, "B3 and S: answer the retrieved contexts after the retrieve stage")
+	ablation := fs.String("ablation", "", "S only: remove one part of S, one of "+strings.Join(systems.Ablations, ", ")+" (ADR-0008 section 7)")
 	model := fs.String("model", "openai/gpt-oss-20b", "generator model id")
 	baseURL := fs.String("base-url", "https://api.groq.com/openai/v1", "OpenAI-compatible endpoint")
 	keyEnv := fs.String("key-env", "GROQ_API_KEY", "environment variable holding the API key")
@@ -80,13 +83,20 @@ func runEval(args []string) error {
 	if *gen && *system != "B3" && *system != "S" {
 		return errors.New("-generate applies to B3 and S; B1 and B2 are retrieval-only (ADR-0005 section 4)")
 	}
+	if *ablation != "" && (*system != "S" || !slices.Contains(systems.Ablations, *ablation)) {
+		return fmt.Errorf("-ablation needs -system S and one of %s", strings.Join(systems.Ablations, ", "))
+	}
+	sysID := *system
+	if *ablation != "" {
+		sysID = "S-" + *ablation
+	}
 	var rdir string
 	var ix *kbindex.Index
 	var err error
 	switch {
 	case *system == "S":
 		rdir, ix, err = runSEval(sParams{bench: *bench, split: *splitName, model: *model, baseURL: *baseURL, keyEnv: *keyEnv,
-			effort: *effort, chunk: *chunk, budget: *budget, limit: *limit, depth: *rerankDepth, maxTok: *maxTok,
+			effort: *effort, chunk: *chunk, budget: *budget, limit: *limit, depth: *rerankDepth, maxTok: *maxTok, ablation: *ablation,
 			dataDir: *dataDir, splitsDir: *splitsDir, runsDir: *runsDir, inf: inf})
 	case isRetrieval(*system):
 		rdir, ix, err = runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *rerankDepth, *dataDir, *splitsDir, *runsDir, inf)
@@ -106,7 +116,7 @@ func runEval(args []string) error {
 		return err
 	}
 	cfg := RunConfig{
-		System: *system, Bench: *bench, Split: *splitName, SplitSHA: splitSHA,
+		System: sysID, Bench: *bench, Split: *splitName, SplitSHA: splitSHA,
 		Provider: *baseURL, Model: *model, PromptVersion: answer.PromptVersion, PromptSHA: answer.PromptHash(),
 		Temperature: 0, Seed: 7, MaxCompletionTokens: *maxTok, ReasoningEffort: *effort,
 		Tokenizer: textproc.Tokenizer, ChunkTarget: *chunk, EvidenceBudget: *budget,

@@ -46,3 +46,39 @@ func TestRoundRobin(t *testing.T) {
 		t.Errorf("RoundRobin = %q, want %q", got, want)
 	}
 }
+
+func TestKept(t *testing.T) {
+	qrs := []QueryResult{{Query: Query{"a", "need"}}, {Query: Query{"r", "rule"}}, {Query: Query{"q", "original"}}}
+	kinds := func(qs []QueryResult) (out []string) {
+		for _, q := range qs {
+			out = append(out, q.Kind)
+		}
+		return out
+	}
+	for abl, want := range map[string][]string{
+		"":          {"need", "rule", "original"},
+		AblOriginal: {"need", "rule"},
+		AblAnchors:  {"need", "original"},
+	} {
+		if got := kinds(Kept(abl, qrs)); !reflect.DeepEqual(got, want) {
+			t.Errorf("Kept(%q) = %q, want %q", abl, got, want)
+		}
+	}
+	only := []QueryResult{{Query: Query{"q", "original"}}} // fallback: the only query is kept
+	if got := Kept(AblOriginal, only); len(got) != 1 {
+		t.Errorf("Kept dropped the fallback's only query")
+	}
+}
+
+func TestAssemblePooled(t *testing.T) {
+	f := func(x float64) *float64 { return &x }
+	qrs := []QueryResult{
+		{Result: Result{Candidates: []Candidate{{Chunk: "a", Rerank: f(0.2)}, {Chunk: "b", Rerank: f(0.9)}, {Chunk: "z"}}}},
+		{Result: Result{Candidates: []Candidate{{Chunk: "a", Rerank: f(0.95)}, {Chunk: "c", Rerank: f(0.9)}}}},
+	}
+	got := Assemble(AblRoundRobin, qrs)
+	want := []string{"a", "b", "c"} // "a" at its best score; b and c tie, by chunk id; unreranked "z" left out
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("pooled = %q, want %q", got, want)
+	}
+}

@@ -34,12 +34,16 @@ type QScore struct {
 	ReasonTok    int     `json:"reasoning_tokens"`
 	LatencyMs    int64   `json:"latency_ms"`
 	FinishLength bool    `json:"finish_length"`
+	OffLabel     bool    `json:"off_label"` // MultiHop-RAG comparison or temporal label other than Yes/No (ADR-0003 section 3.3)
 }
 
 func scoreRecord(q *corpus.Question, r GenRecord) QScore {
 	s := QScore{Key: q.Bench + "/" + q.ID, Type: q.Type, PromptTok: r.Usage.PromptTokens,
 		CompTok: r.Usage.CompletionTokens, ReasonTok: r.Usage.ReasoningTokens, LatencyMs: r.Usage.LatencyMs,
 		FinishLength: r.Usage.FinishReason == "length"}
+	if g := metrics.NormMHR(q.Answers[0]); q.Bench == "mhr" && (q.Type == "comparison" || q.Type == "temporal") && g != "yes" && g != "no" {
+		s.OffLabel = true
+	}
 	if !r.Output.Parsed {
 		return s
 	}
@@ -151,6 +155,10 @@ func runScore(args []string) error {
 		printRow(r.cfg.System+" "+r.cfg.Bench+" "+shortModel(r.cfg.Model), r.scores)
 		for _, t := range types(r.scores) {
 			printRow("  "+t, filterType(r.scores, t))
+		}
+		if off := filter(r.scores, func(s QScore) bool { return s.OffLabel }); len(off) > 0 {
+			printRow("  label not yes/no", off)
+			printRow("  all but those", filter(r.scores, func(s QScore) bool { return !s.OffLabel }))
 		}
 	}
 
@@ -270,9 +278,13 @@ func types(ss []QScore) []string {
 }
 
 func filterType(ss []QScore, t string) []QScore {
+	return filter(ss, func(s QScore) bool { return s.Type == t })
+}
+
+func filter(ss []QScore, keep func(QScore) bool) []QScore {
 	var out []QScore
 	for _, s := range ss {
-		if s.Type == t {
+		if keep(s) {
 			out = append(out, s)
 		}
 	}

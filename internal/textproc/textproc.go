@@ -2,6 +2,7 @@
 package textproc
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 	"unicode"
@@ -194,4 +195,9 @@ func pack(text string, rs []Range, target int) []Range {
 		out = append(out, r)
 	}
 	return out
+}
+
+// ChunkID is a chunk's id everywhere it is recorded: "<doc_id>#<ord>".
+func ChunkID(docID string, ord int) string {
+	return fmt.Sprintf("%s#%d", docID, ord)
 }

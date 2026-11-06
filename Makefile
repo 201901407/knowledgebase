@@ -1,0 +1,40 @@
+# One-command entry points (ADR-0004 section 8, amended by ADR-0006).
+PYTHON ?= python3.11
+KB     := bin/kb
+
+.PHONY: setup opensearch venv models datasets build ingest tune-chunks eval
+
+## setup: start OpenSearch, create the driver venv, fetch and verify models and datasets
+setup: opensearch venv models datasets build
+
+opensearch:
+	docker compose up -d
+	@until curl -sf http://127.0.0.1:9200 >/dev/null; do sleep 2; done; echo "opensearch: up"
+
+venv:
+	@test -x .venv/bin/python || $(PYTHON) -m venv .venv
+	.venv/bin/pip install -q --disable-pip-version-check -r driver/requirements.txt
+
+models:
+	scripts/fetch_models.sh
+
+datasets:
+	scripts/fetch_datasets.sh
+
+build:
+	go build -o $(KB) ./cmd/kb
+
+## ingest: chunk, embed and index MultiHop-RAG at every grid size (ADR-0006 section 3)
+ingest: build
+	$(KB) ingest -bench mhr -chunks 128,256,320
+
+## tune-chunks: B1-B3 retrieval on the MultiHop-RAG tuning split at every grid size, then score
+## (the chunk-size choice, ADR-0007 section 5; no API calls)
+tune-chunks: build
+	for c in 128 256 320; do for s in B1 B2 B3; do \
+	  $(KB) eval -system $$s -bench mhr -split tuning -chunk $$c || exit 1; done; done
+	$(KB) score $$(ls -d runs/mhr/B[123]-*)
+
+## eval: rebuild every metric from the committed raw outputs (no API keys, no models)
+eval: build
+	$(KB) score $$(ls -d runs/*/C1-* runs/mhr/B[123]-* 2>/dev/null)

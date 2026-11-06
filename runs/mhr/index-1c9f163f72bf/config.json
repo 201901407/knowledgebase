@@ -1,0 +1,15 @@
+{
+  "benchmark": "mhr",
+  "corpus_file": "corpus.json",
+  "corpus_sha256": "20b61b5ab84de84a927420c5d265b7ec8d859ae49980699958a787ade9e4d28f",
+  "chunk_target_tokens": 256,
+  "tokenizer": "o200k_base",
+  "searchable_text": "header\\nchunk_text",
+  "embedder": "BAAI/bge-base-en-v1.5@a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+  "versions": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "transformers": "5.20.2"
+  },
+  "dim": 768
+}

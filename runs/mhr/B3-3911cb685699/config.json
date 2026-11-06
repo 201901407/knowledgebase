@@ -1,0 +1,26 @@
+{
+  "system": "B3",
+  "benchmark": "mhr",
+  "split": "tuning",
+  "split_ids_sha": "38501ae76b92",
+  "index": "kb-mhr-128-e730aef0831a",
+  "chunk_target_tokens": 128,
+  "evidence_budget_tokens": 2048,
+  "tokenizer": "o200k_base",
+  "embedder": "BAAI/bge-base-en-v1.5@a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+  "reranker": "BAAI/bge-reranker-base@2cfc18c9415c912f9d8155881c133215df768a70",
+  "versions": {
+    "python": "3.11.15",
+    "torch": "2.14.1",
+    "transformers": "5.20.2"
+  },
+  "device": "mps",
+  "query_instruction": "Represent this sentence for searching relevant passages: ",
+  "bm25": "match on searchable text; english analyser; k1=1.2 b=0.75 (defaults)",
+  "dense": "exact knn_score cosinesimil over every chunk vector",
+  "first_stage_depth": 50,
+  "fusion": "reciprocal rank fusion in Go",
+  "rrf_k": 60,
+  "rerank_depth": 50,
+  "assembly": "final rank order; skip chunks that don't fit; continue"
+}

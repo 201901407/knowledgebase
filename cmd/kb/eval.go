@@ -53,7 +53,7 @@ func runEval(args []string) error {
 	fs := newFlags("eval")
 	bench := fs.String("bench", "mhr", "benchmark: mhr or musique")
 	splitName := fs.String("split", "tuning", "split: tuning or eval")
-	system := fs.String("system", "C1", "system id (this slice implements C1)")
+	system := fs.String("system", "C1", "system id: C1, or B1/B2/B3 (retrieve stage, ADR-0007)")
 	model := fs.String("model", "openai/gpt-oss-20b", "generator model id")
 	baseURL := fs.String("base-url", "https://api.groq.com/openai/v1", "OpenAI-compatible endpoint")
 	keyEnv := fs.String("key-env", "GROQ_API_KEY", "environment variable holding the API key")
@@ -66,7 +66,12 @@ func runEval(args []string) error {
 	dataDir := fs.String("data", "data/raw", "raw dataset directory")
 	splitsDir := fs.String("splits", "data/splits", "id list directory")
 	runsDir := fs.String("runs", "runs", "run output directory")
+	inf := addInfra(fs)
 	fs.Parse(args)
+
+	if isRetrieval(*system) {
+		return runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *dataDir, *splitsDir, *runsDir, inf)
+	}
 
 	if *system != "C1" {
 		return fmt.Errorf("system %s is not implemented yet", *system)

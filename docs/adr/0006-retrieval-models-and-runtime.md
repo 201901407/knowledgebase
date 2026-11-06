@@ -227,4 +227,4 @@ A single sentence longer than the target becomes its own chunk, unsplit. This is
 
 ## Open questions
 
-- The candidate depth for reranking and the hybrid fusion method: decided with B3 in the method ADR.
+- ~~The candidate depth for reranking and the hybrid fusion method~~: resolved in [ADR-0007](0007-baselines-and-context-assembly.md).

@@ -1,0 +1,20 @@
+# OpenSearch for the shared chunk index (ADR-0004, ADR-0007 section 1).
+# Single node, one shard per index (set at index creation), localhost only, security plugin off:
+# it holds public benchmark data and is not reachable from outside this machine.
+services:
+  opensearch:
+    image: opensearchproject/opensearch:3.8.0@sha256:fafe3fc3587088674669235575aa166228c48bdb940294a8cdbbc1da75236a40
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - kb-opensearch:/usr/share/opensearch/data
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+
+volumes:
+  kb-opensearch:

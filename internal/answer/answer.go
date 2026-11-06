@@ -92,7 +92,7 @@ func Build(ps []Passage, budget int) Context {
 			continue
 		}
 		c.EvidenceTokens += cost
-		c.ChunkIDs = append(c.ChunkIDs, fmt.Sprintf("%s#%d", p.Chunk.DocID, p.Chunk.Ord))
+		c.ChunkIDs = append(c.ChunkIDs, textproc.ChunkID(p.Chunk.DocID, p.Chunk.Ord))
 		fmt.Fprintf(&b, "Source: %s\n", p.Header)
 		for _, s := range p.Chunk.Sentences {
 			n++

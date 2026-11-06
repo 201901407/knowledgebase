@@ -92,7 +92,12 @@ func runScore(args []string) error {
 	}
 	sets := map[string]*corpus.Set{}
 	var runs []runScores
+	var rdirs []string
 	for _, dir := range fs.Args() {
+		if _, err := os.Stat(filepath.Join(dir, "generate.jsonl")); os.IsNotExist(err) {
+			rdirs = append(rdirs, dir) // a retrieval-only run (ADR-0007)
+			continue
+		}
 		var cfg RunConfig
 		b, err := os.ReadFile(filepath.Join(dir, "config.json"))
 		if err != nil {
@@ -132,6 +137,14 @@ func runScore(args []string) error {
 		runs = append(runs, rs)
 	}
 
+	if len(rdirs) > 0 {
+		if err := scoreRetrieveRuns(rdirs, *dataDir); err != nil {
+			return err
+		}
+	}
+	if len(runs) == 0 {
+		return nil
+	}
 	fmt.Println("Per run")
 	printHeader()
 	for _, r := range runs {

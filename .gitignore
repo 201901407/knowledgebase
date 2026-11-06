@@ -2,14 +2,15 @@
 .env.*
 data/raw/
 
-# Personal notes and local-only files (not part of the submission)
-AGENTS.md
-TERMINOLOGY.md
-INTERVIEW_PREP.md
-problem_statement.txt
-data/samples/
-
 # OS / editor
 .DS_Store
 bin/
 runs/**/scores.jsonl
+
+# Model weights and Python venv (fetched by make setup)
+data/models/
+.venv/
+
+# Stored chunk vectors and their chunk list are rebuilt by `make ingest` (ADR-0006 section 5)
+runs/*/index-*/vectors.f32
+runs/*/index-*/chunks.txt

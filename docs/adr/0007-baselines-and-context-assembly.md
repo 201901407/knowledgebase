@@ -1,0 +1,136 @@
+# ADR-0007: Baselines B1–B3, retrieval and context assembly
+
+- **Status:** Accepted
+- **Depends on:** [ADR-0002](0002-document-chunk-model.md) (chunks, searchable text, coverage rule), [ADR-0003](0003-evaluation-protocol.md) (systems B1–B3, context metrics), [ADR-0004](0004-tech-stack.md) (OpenSearch, stage outputs), [ADR-0005](0005-models-and-budget.md) (evidence budget) and [ADR-0006](0006-retrieval-models-and-runtime.md) (models, driver, stored vectors, grid)
+
+## Decision summary
+
+| Area | Decision |
+|---|---|
+| Search engine | **OpenSearch 3.8.0**, pinned by digest: one node, one shard, no replicas, bound to localhost, security plugin off |
+| Indexes | **One per benchmark and chunk target**, named by the index-build config hash |
+| B1 (keyword) | BM25 top 50 over the searchable text: OpenSearch defaults (k1 = 1.2, b = 0.75), `english` analyser, `match` query |
+| B2 (semantic) | **Exact** dense search, top 50: cosine over every chunk vector. No approximate (HNSW) graph is built. |
+| B3 (hybrid + rerank) | The B1 and B2 lists merged **in Go** by **reciprocal rank fusion (k = 60)**; the top 50 are reranked by the cross-encoder |
+| Context assembly | The same for B1–B3: chunks in final rank order, **skipping any chunk that doesn't fit and continuing**, up to the 2,048-token budget |
+| Ties | Every ranking breaks ties by chunk id (`<doc_id>#<ord>`), ascending |
+| Recorded | The retrieve stage records, per question, every candidate's BM25, dense, fusion and reranker scores and ranks, the final ranked list, and the assembled context |
+| Context metrics | All-evidence coverage (headline), evidence recall, Hits@10 and MRR@10, defined in section 5 |
+
+## Context
+
+ADR-0003 fixes what B1–B3 are. This ADR fixes how they run. Each choice follows standard practice unless a reason to deviate is stated. The two deviations are exact dense search and a token budget instead of a fixed top-k.
+
+## 1. Search engine and indexes
+
+### Decision
+
+- `opensearchproject/opensearch:3.8.0@sha256:fafe3fc3587088674669235575aa166228c48bdb940294a8cdbbc1da75236a40`. The multi-arch index digest covers native arm64 and amd64 images.
+- Single node, one shard, no replicas, a 1 GB heap, port 9200 on localhost only. The security plugin is disabled: the service holds public benchmark data and is not reachable from outside the machine.
+- An index holds one benchmark at one chunk target. Fields: `chunk_id` (keyword), `doc_id` (keyword), `ord` (integer), `text` (the searchable text, `english` analyser) and `vector` (768-dimensional `knn_vector`, with `index.knn` off).
+- The index name carries the index-build config hash (ADR-0006 section 5), so a changed corpus, chunk target or model can never be queried through a stale index.
+
+### Why
+
+- **3.8.0** is the newest release at least two weeks old; 3.9.0 was 11 days old when this was decided.
+- **One shard** keeps BM25 statistics global and identical on every build.
+
+## 2. B1 and B2
+
+### Decision
+
+- **B1:** a `match` query on `text`, top 50, sorted by score and then chunk id.
+- **B2:** the question, prefixed with the embedder's query instruction (ADR-0006 section 1), is embedded by the driver. OpenSearch scores it against every chunk vector with the exact `knn_score` script (`cosinesimil`), and returns the top 50 sorted by score and then chunk id.
+
+### Why
+
+- **Exact, not approximate.** Exact search computes the true similarity to every chunk, so it is never less accurate than an approximate index. Approximate indexes exist to make search over millions of vectors fast, at the cost of occasionally missing true neighbours. Our indexes hold at most about 27,000 vectors, where exact search takes milliseconds. An approximate graph can also differ between builds, which would break identical reruns (ADR-0004 D1).
+- **Defaults for BM25** match standard practice, and there are no extra settings to tune.
+
+**When to revisit:** with millions of chunks, exact search becomes slow and an approximate index (HNSW) is the right tool.
+
+## 3. B3
+
+### Decision
+
+1. Take B1's and B2's top-50 lists.
+2. Fuse them in Go: `score(c) = Σ 1 / (60 + rank)` over the lists containing `c`, with ranks starting at 1.
+3. Keep the top 50 by fused score (ties by chunk id).
+4. Rerank those 50 with the cross-encoder on (question, searchable text), sorted by reranker score and then chunk id.
+
+### Why
+
+- **Reciprocal rank fusion with k = 60** is the standard hybrid merge: the default in Elasticsearch, OpenSearch and Azure AI Search. It needs no score normalisation between BM25 and cosine scales, and it adds no tuning knob.
+- **Fusing in Go, not in OpenSearch's hybrid query.** B1 and B2 are exactly the two input queries, and Go then holds each candidate's individual scores to record (ADR-0006 section 5). OpenSearch's hybrid query only returns the fused score.
+- **Rerank depth 50** is in the usual range (20–100; the MultiHop-RAG paper reranks 20). The budget holds about 8–10 chunks, so 50 leaves the reranker room to recover candidates the first stage ranked low.
+
+## 4. Context assembly
+
+### Decision
+
+The ranked list is turned into context by `answer.Build`, the same assembly C1 uses:
+- walk the list in rank order;
+- add a chunk if its header and text tokens fit in what remains of the 2,048-token budget;
+- otherwise skip it and continue with the next.
+
+The context is shown in rank order.
+
+### Why
+
+- **A token budget, not a fixed top-k.** Frameworks often take the top 5 or so chunks. With a fixed count, a system with longer chunks would get more text. A shared token budget (ADR-0003 section 2.3) makes the comparison about which text is chosen, not how much.
+- **Skip and continue** uses the whole budget, so no baseline is weakened by unused space.
+
+## 5. Context metrics
+
+Gold spans and the coverage rule come from ADR-0002 section 6. A gold span is **covered** by a set of chunks when at least half of its characters (code points, ADR-0005 section 2.6) lie inside the union of those chunks.
+
+| Metric | Definition | Over |
+|---|---|---|
+| **All-evidence coverage** | Share of questions where every gold document has at least one covered gold span in the assembled context | Answerable questions |
+| Evidence recall | Mean, over questions, of the share of gold spans covered by the assembled context | Answerable questions |
+| Hits@10 | Mean, over questions, of the share of gold spans covered by the top 10 chunks of the final ranked list | Answerable questions |
+| MRR@10 | Mean of 1 / rank of the first chunk in the top 10 that by itself covers a gold span (0 if none) | Answerable questions |
+
+- Coverage and recall measure the assembled context, which is what the generator sees.
+- Hits@10 and MRR@10 measure the ranking before the budget is applied. They separate "ranked too low" from "never found".
+
+### Chunk-size choice
+
+ADR-0002 chooses the chunk target by B3's all-evidence coverage on the tuning set. With ADR-0006 that becomes: B3 over the MultiHop-RAG tuning split, at each of 128, 256 and 320 tokens.
+- The target with the highest all-evidence coverage wins.
+- **Ties** (which 75 answerable questions make likely) go to higher evidence recall, then to the smaller target. Smaller chunks give finer citations and cost less per reranked candidate.
+- The rule is fixed before the runs. B1 and B2 are run at the same sizes and reported, but don't decide.
+
+### Result: 256 tokens
+
+`make tune-chunks` (runs under `runs/mhr/B{1,2,3}-*`, scored by `kb score`). 75 answerable tuning questions. All 9 runs were cross-checked by an independent re-implementation of the coverage rule and the fusion and ranking arithmetic, with no discrepancies.
+
+| Target | B1 all-evidence | B2 all-evidence | **B3 all-evidence** | B3 evidence recall | B3 Hits@10 | B3 MRR@10 |
+|---|---|---|---|---|---|---|
+| 128 | 24.0% | 26.7% | 26.7% | 55.3% | 46.1% | 0.536 |
+| **256** | 24.0% | 16.0% | **29.3%** | 52.9% | 57.0% | 0.596 |
+| 320 | 20.0% | 9.3% | 21.3% | 50.3% | 57.6% | 0.613 |
+
+- **Chosen: 256.** It has the highest B3 all-evidence coverage, so no tie-break was needed.
+- **The margin is small.** 256 beats 128 by 2 of 75 questions, well within noise at this size. The rule was fixed in advance, so the choice is reproducible rather than optimal.
+- **What the numbers say about the baselines:**
+  - Evidence recall is about twice all-evidence coverage. B3 usually finds *some* of a question's evidence but rarely *all* of it. That is the multi-document gap the context layer has to close.
+  - Dense retrieval alone (B2) falls behind BM25 as chunks grow. MultiHop-RAG queries name sources, dates and entities, which keyword matching rewards.
+  - The reranker improves ranking (MRR@10) more than it improves coverage.
+
+## 6. What is recorded
+
+`runs/<benchmark>/<system>-<config_hash>/retrieve.jsonl`, one line per question:
+- every candidate's chunk id with its BM25 rank and score, dense rank and score, fused score and reranker score, where the system computed them;
+- the final ranked list;
+- the assembled context (chunk ids, sentence handles with code-point offsets, evidence tokens, whether any chunk was skipped);
+- how many reranker inputs the driver truncated.
+
+The config hash covers the system, split and split-list hash, chunk target, budget, tokenizer, index-build hash, model ids and revisions, the driver's reported library versions and device, the query instruction, and every parameter above. The chunk-size runs on the tuning set are committed, because they are the evidence for the chunk-size choice.
+
+## Consequences
+
+- B1–B3 are built entirely from standard components with standard settings, so the S vs B3 comparison is against recognised practice.
+- Every retrieval result can be re-scored from its record, and every rerun of the same configuration returns the same lists.
+- **Budget sensitivity (reported extra).** The main comparison stays at the 2,048-token budget (ADR-0005). EVAL.md also reports all-evidence coverage at budgets from 1k to 12k tokens for B3 and S. It is retrieval-only, so free, and shows whether S's advantage holds when the budget is generous. On the tuning set B3 rises from 29.3% at 2,048 to 40.0% at 4,096 and 64.0% with all 50 reranked chunks, so many misses are search misses that no budget fixes.
+- **Revisiting knobs.** If tuning-set results suggest that a setting here (depths, fusion, analyser, assembly order) is holding a baseline back, it may be changed. The change is decided on the tuning set only and recorded in an ADR. The eval set is never used to choose it.

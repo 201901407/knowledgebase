@@ -127,4 +127,4 @@ ADR-0003 says "every LLM response is cached, keyed by a hash of (model, prompt, 
 ## Open questions
 
 - ~~Which embedding model and reranker to use, and whether they run locally~~: resolved in [ADR-0006](0006-retrieval-models-and-runtime.md) (local BGE models, native process).
-- The exact OpenSearch version to pin; chosen when the Compose file is written, as the newest stable release with hybrid search support.
+- ~~The exact OpenSearch version to pin~~: resolved in [ADR-0007](0007-baselines-and-context-assembly.md) (3.8.0, pinned by digest; hybrid fusion happens in Go, so the engine's hybrid query isn't needed).

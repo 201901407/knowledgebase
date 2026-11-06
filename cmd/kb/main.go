@@ -1,6 +1,7 @@
 // Command kb is the knowledge-base CLI (ADR-0004 section 7, amended by ADR-0005).
 //
 //	kb split   write the tuning and eval id lists (ADR-0003 section 1)
+//	kb ingest  chunk, embed and index a corpus (ADR-0006, ADR-0007)
 //	kb eval    run one system over a split and record its stage outputs
 //	kb score   rebuild metrics from recorded stage outputs (no API calls)
 package main
@@ -23,6 +24,8 @@ func main() {
 	switch os.Args[1] {
 	case "split":
 		err = runSplit(os.Args[2:])
+	case "ingest":
+		err = runIngest(os.Args[2:])
 	case "eval":
 		err = runEval(os.Args[2:])
 	case "score":
@@ -37,7 +40,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: kb <split|eval|score> [flags]   (kb <command> -h for flags)")
+	fmt.Fprintln(os.Stderr, "usage: kb <split|ingest|eval|score> [flags]   (kb <command> -h for flags)")
 	os.Exit(2)
 }
 

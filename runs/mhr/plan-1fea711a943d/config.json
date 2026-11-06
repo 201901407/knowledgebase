@@ -1,0 +1,14 @@
+{
+  "stage": "plan",
+  "benchmark": "mhr",
+  "split": "eval",
+  "split_ids_sha": "309fc54a1f40",
+  "provider_base_url": "https://api.groq.com/openai/v1",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "split-v1",
+  "prompt_sha": "5d55b364b3ad",
+  "temperature": 0,
+  "seed": 7,
+  "max_completion_tokens": 1024,
+  "reasoning_effort": "low"
+}

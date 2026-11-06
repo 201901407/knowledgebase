@@ -117,6 +117,8 @@ type RetrieveConfig struct {
 	RRFK             int               `json:"rrf_k,omitempty"`        // B3 only
 	RerankDepth      int               `json:"rerank_depth,omitempty"` // B3 only
 	Assembly         string            `json:"assembly"`
+	Plan             string            `json:"plan,omitempty"`       // S only: its split stage directory
+	PlanRules        string            `json:"plan_rules,omitempty"` // S only: systems.PlanRulesVersion
 }
 
 // RetrieveRecord is one line of retrieve.jsonl.
@@ -129,27 +131,28 @@ type RetrieveRecord struct {
 
 func isRetrieval(system string) bool { return system == "B1" || system == "B2" || system == "B3" }
 
-func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rerankDepth int, dataDir, splitsDir, runsDir string, inf infra) error {
+// runRetrieveEval runs a B system's retrieve stage and returns its run directory and index.
+func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rerankDepth int, dataDir, splitsDir, runsDir string, inf infra) (string, *kbindex.Index, error) {
 	set, err := loadSet(dataDir, bench, splitName)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	ids, splitSHA, err := readSplit(splitsDir, bench, splitName)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	drv, es, err := inf.start()
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	defer drv.Close()
 	ixSet, err := indexSet(dataDir, bench)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	ix, err := kbindex.Prepare(ixSet, bench, corpusFile(dataDir, bench), chunk, drv, es, runsDir, false, logf)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	cfg := RetrieveConfig{
 		System: system, Bench: bench, Split: splitName, SplitSHA: splitSHA, Index: ix.Name,
@@ -167,11 +170,11 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rera
 	}
 	dir, err := runlog.Dir(runsDir, bench, system, cfg)
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	st, err := runlog.Open(dir, "retrieve")
 	if err != nil {
-		return err
+		return "", nil, err
 	}
 	defer st.Close()
 
@@ -179,7 +182,7 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rera
 	for _, id := range ids {
 		q := set.Question(id)
 		if q == nil {
-			return fmt.Errorf("split id %s not in dataset", id)
+			return "", nil, fmt.Errorf("split id %s not in dataset", id)
 		}
 		if !st.Done(id) && (limit == 0 || len(todo) < limit) {
 			todo = append(todo, q)
@@ -195,10 +198,10 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rera
 		}
 		vecs, trunc, err := drv.Embed(texts)
 		if err != nil {
-			return err
+			return "", nil, err
 		}
 		if trunc > 0 {
-			return fmt.Errorf("%d questions exceed the embedder's input limit", trunc)
+			return "", nil, fmt.Errorf("%d questions exceed the embedder's input limit", trunc)
 		}
 		qvecs = vecs
 	}
@@ -206,23 +209,23 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rera
 	for i, q := range todo {
 		res, err := r.Retrieve(q.Text, qvecs[i])
 		if err != nil {
-			return fmt.Errorf("%s: %w", q.ID, err)
+			return "", nil, fmt.Errorf("%s: %w", q.ID, err)
 		}
 		ps := make([]answer.Passage, len(res.Ranked))
 		for j, id := range res.Ranked {
 			if ps[j], err = ix.Passage(id); err != nil {
-				return err
+				return "", nil, err
 			}
 		}
 		rec := RetrieveRecord{QID: q.ID, Result: res, Context: answer.Build(ps, budget), At: time.Now().UTC().Format(time.RFC3339)}
 		if err := st.Append(q.ID, rec); err != nil {
-			return err
+			return "", nil, err
 		}
 		if (i+1)%25 == 0 || i+1 == len(todo) {
 			fmt.Fprintf(os.Stderr, "  [%d/%d]\n", i+1, len(todo))
 		}
 	}
-	return nil
+	return dir, ix, nil
 }
 
 // ---- scoring retrieval runs (ADR-0007 section 5) ----
@@ -301,7 +304,16 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 	var out []CScore
 	total := 0
 	err = runlog.Read(dir, "retrieve", func(line []byte) error {
-		var r RetrieveRecord
+		var r struct { // the fields B1-B3 and S records share (ADR-0007 section 6)
+			QID             string         `json:"qid"`
+			Ranked          []string       `json:"ranked"`
+			Context         answer.Context `json:"context"`
+			RerankTruncated int            `json:"rerank_truncated"`
+			Reranked        int            `json:"reranked"`
+			Candidates      []struct {
+				Rerank *float64 `json:"rerank"`
+			} `json:"candidates"`
+		}
 		if err := json.Unmarshal(line, &r); err != nil {
 			return err
 		}
@@ -326,7 +338,7 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 		for _, s := range ctx {
 			docs[s.DocID] = true
 		}
-		reranked := 0
+		reranked := r.Reranked // S records count it; B3 records mark it per candidate
 		for _, c := range r.Candidates {
 			if c.Rerank != nil {
 				reranked++
@@ -399,6 +411,9 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 			return err
 		}
 		label := fmt.Sprintf("%s %s chunk=%d", cfg.System, cfg.Bench, cfg.ChunkTarget)
+		if cfg.System == "S" {
+			label += fmt.Sprintf(" d=%d", cfg.RerankDepth)
+		}
 		if cfg.System == "B3" {
 			r := cfg.Reranker[strings.LastIndex(cfg.Reranker, "-")+1:]
 			label += " rr=" + r[:strings.Index(r+"@", "@")]

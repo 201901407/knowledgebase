@@ -2,14 +2,19 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"reflect"
 	"time"
 
 	"kb/internal/answer"
+	"kb/internal/corpus"
+	"kb/internal/kbindex"
 	"kb/internal/llm"
 	"kb/internal/runlog"
 	"kb/internal/systems"
@@ -34,6 +39,7 @@ type RunConfig struct {
 	Tokenizer           string  `json:"tokenizer"`
 	ChunkTarget         int     `json:"chunk_target_tokens"`
 	EvidenceBudget      int     `json:"evidence_budget_tokens"`
+	Retrieve            string  `json:"retrieve,omitempty"` // B3 and S: the retrieve run answered (ADR-0004 section 4)
 }
 
 // GenRecord is one line of generate.jsonl.
@@ -53,7 +59,8 @@ func runEval(args []string) error {
 	fs := newFlags("eval")
 	bench := fs.String("bench", "mhr", "benchmark: mhr or musique")
 	splitName := fs.String("split", "tuning", "split: tuning or eval")
-	system := fs.String("system", "C1", "system id: C1, or B1/B2/B3 (retrieve stage, ADR-0007)")
+	system := fs.String("system", "C1", "system id: C1, B1/B2/B3 (ADR-0007) or S (ADR-0008); B and S run the retrieve stage")
+	gen := fs.Bool("generate", false, "B3 and S: answer the retrieved contexts after the retrieve stage")
 	model := fs.String("model", "openai/gpt-oss-20b", "generator model id")
 	baseURL := fs.String("base-url", "https://api.groq.com/openai/v1", "OpenAI-compatible endpoint")
 	keyEnv := fs.String("key-env", "GROQ_API_KEY", "environment variable holding the API key")
@@ -70,13 +77,26 @@ func runEval(args []string) error {
 	rerankDepth := fs.Int("rerank-depth", systems.RerankDepth, "B3: fused candidates reranked (ADR-0007 section 3)")
 	fs.Parse(args)
 
-	if isRetrieval(*system) {
-		return runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *rerankDepth, *dataDir, *splitsDir, *runsDir, inf)
+	if *gen && *system != "B3" && *system != "S" {
+		return errors.New("-generate applies to B3 and S; B1 and B2 are retrieval-only (ADR-0005 section 4)")
 	}
-
-	if *system != "C1" {
+	var rdir string
+	var ix *kbindex.Index
+	var err error
+	switch {
+	case *system == "S":
+		rdir, ix, err = runSEval(sParams{bench: *bench, split: *splitName, model: *model, baseURL: *baseURL, keyEnv: *keyEnv,
+			effort: *effort, chunk: *chunk, budget: *budget, limit: *limit, depth: *rerankDepth, maxTok: *maxTok,
+			dataDir: *dataDir, splitsDir: *splitsDir, runsDir: *runsDir, inf: inf})
+	case isRetrieval(*system):
+		rdir, ix, err = runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *rerankDepth, *dataDir, *splitsDir, *runsDir, inf)
+	case *system != "C1":
 		return fmt.Errorf("system %s is not implemented yet", *system)
 	}
+	if err != nil || (rdir != "" && !*gen) {
+		return err
+	}
+
 	set, err := loadSet(*dataDir, *bench, *splitName)
 	if err != nil {
 		return err
@@ -91,29 +111,98 @@ func runEval(args []string) error {
 		Temperature: 0, Seed: 7, MaxCompletionTokens: *maxTok, ReasoningEffort: *effort,
 		Tokenizer: textproc.Tokenizer, ChunkTarget: *chunk, EvidenceBudget: *budget,
 	}
-	ch := systems.NewChunker(*chunk)
-
-	if *dry {
+	var items []genItem
+	if rdir == "" { // C1: the gold passages; defined on answerable questions only
+		ch := systems.NewChunker(*chunk)
 		for _, id := range ids {
 			q := set.Question(id)
-			if q == nil || len(q.Gold) == 0 {
-				continue
+			if q == nil {
+				return fmt.Errorf("split id %s not in dataset", id)
 			}
-			c := answer.Build(systems.GoldPassages(set, q, ch), *budget)
-			user := answer.UserMessage(c, q.Text)
-			fmt.Printf("=== %s (%s), gold answer %q\n--- system (%d tokens)\n%s\n--- user (%d tokens; evidence %d, truncated %v)\n%s\n",
-				q.ID, q.Type, q.Answers[0], textproc.Count(answer.SystemPrompt), answer.SystemPrompt,
-				textproc.Count(user), c.EvidenceTokens, c.Truncated, user)
-			return nil
+			if len(q.Gold) > 0 {
+				items = append(items, genItem{q, answer.Build(systems.GoldPassages(set, q, ch), *budget)})
+			}
 		}
-		return errors.New("no answerable question in split")
+	} else {
+		cfg.Retrieve = filepath.Base(rdir)
+		if items, err = retrievedContexts(rdir, ix, set, ids, *budget); err != nil {
+			return err
+		}
 	}
 
-	key := os.Getenv(*keyEnv)
-	if key == "" {
-		return fmt.Errorf("%s is not set", *keyEnv)
+	if *dry {
+		if len(items) == 0 {
+			return errors.New("no question to answer in split")
+		}
+		it := items[0]
+		user := answer.UserMessage(it.c, it.q.Text)
+		fmt.Printf("=== %s (%s), gold answer %q\n--- system (%d tokens)\n%s\n--- user (%d tokens; evidence %d, truncated %v)\n%s\n",
+			it.q.ID, it.q.Type, gold(it.q), textproc.Count(answer.SystemPrompt), answer.SystemPrompt,
+			textproc.Count(user), it.c.EvidenceTokens, it.c.Truncated, user)
+		return nil
 	}
-	dir, err := runlog.Dir(*runsDir, *bench, *system, cfg)
+	return generateStage(cfg, *keyEnv, *runsDir, items, *limit)
+}
+
+// genItem is one question and the context it is answered from.
+type genItem struct {
+	q *corpus.Question
+	c answer.Context
+}
+
+func gold(q *corpus.Question) string {
+	if len(q.Answers) == 0 {
+		return ""
+	}
+	return q.Answers[0]
+}
+
+// retrievedContexts rebuilds each recorded context from its ranked list with the same
+// answer.Build call the retrieve stage made, and stops if one differs from the record, so the
+// generator reads exactly the context the context metrics scored (ADR-0004 section 4).
+// Every question with a retrieve record is answered, null queries included (ADR-0003 section 3.2).
+func retrievedContexts(dir string, ix *kbindex.Index, set *corpus.Set, ids []string, budget int) ([]genItem, error) {
+	ctxs := map[string]answer.Context{}
+	err := runlog.Read(dir, "retrieve", func(line []byte) error {
+		var r struct {
+			QID     string         `json:"qid"`
+			Ranked  []string       `json:"ranked"`
+			Context answer.Context `json:"context"`
+		}
+		if err := json.Unmarshal(line, &r); err != nil {
+			return err
+		}
+		ps := make([]answer.Passage, len(r.Ranked))
+		for i, id := range r.Ranked {
+			var err error
+			if ps[i], err = ix.Passage(id); err != nil {
+				return err
+			}
+		}
+		c := answer.Build(ps, budget)
+		if !reflect.DeepEqual(c.ChunkIDs, r.Context.ChunkIDs) || !reflect.DeepEqual(c.Handles, r.Context.Handles) ||
+			c.EvidenceTokens != r.Context.EvidenceTokens || c.Truncated != r.Context.Truncated {
+			return fmt.Errorf("%s: rebuilt context differs from the recorded one in %s", r.QID, dir)
+		}
+		ctxs[r.QID] = c
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var items []genItem
+	for _, id := range ids {
+		if c, ok := ctxs[id]; ok {
+			items = append(items, genItem{set.Question(id), c})
+		}
+	}
+	return items, nil
+}
+
+// generateStage answers each item with the shared generator, prompt and decoding settings
+// (ADR-0003 section 2.3) and records the raw reply; answered questions are skipped on rerun.
+func generateStage(cfg RunConfig, keyEnv, runsDir string, items []genItem, limit int) error {
+	dir, err := runlog.Dir(runsDir, cfg.Bench, cfg.System, cfg)
 	if err != nil {
 		return err
 	}
@@ -122,58 +211,50 @@ func runEval(args []string) error {
 		return err
 	}
 	defer st.Close()
-
-	c := llm.New(*baseURL, key)
+	var todo []genItem
+	for _, it := range items {
+		if !st.Done(it.q.ID) && (limit == 0 || len(todo) < limit) {
+			todo = append(todo, it)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "generate %s %s: %d done, %d to go -> %s\n", cfg.System, cfg.Model, st.Len(), len(todo), dir)
+	if len(todo) == 0 {
+		return nil
+	}
+	key := os.Getenv(keyEnv)
+	if key == "" {
+		return fmt.Errorf("%s is not set", keyEnv)
+	}
+	c := llm.New(cfg.Provider, key)
 	c.Log = func(f string, a ...any) { fmt.Fprintf(os.Stderr, "  "+f+"\n", a...) }
 	var client llm.LLM = c
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	todo := 0
-	for _, id := range ids {
-		if q := set.Question(id); q != nil && len(q.Gold) > 0 && !st.Done(id) {
-			todo++
-		}
-	}
-	fmt.Fprintf(os.Stderr, "%s: %d done, %d to go -> %s\n", *model, st.Len(), todo, dir)
-
-	n := 0
-	for _, id := range ids {
-		q := set.Question(id)
-		if q == nil {
-			return fmt.Errorf("split id %s not in dataset", id)
-		}
-		if len(q.Gold) == 0 || st.Done(id) { // C1 is defined on answerable questions only
-			continue
-		}
-		if *limit > 0 && n >= *limit {
-			break
-		}
-		c := answer.Build(systems.GoldPassages(set, q, ch), *budget)
+	for i, it := range todo {
 		resp, err := client.Chat(ctx, llm.Request{
-			Model: *model, Temperature: cfg.Temperature, Seed: cfg.Seed,
-			MaxCompletionTokens: *maxTok, ReasoningEffort: *effort,
+			Model: cfg.Model, Temperature: cfg.Temperature, Seed: cfg.Seed,
+			MaxCompletionTokens: cfg.MaxCompletionTokens, ReasoningEffort: cfg.ReasoningEffort,
 			Messages: []llm.Message{
 				{Role: "system", Content: answer.SystemPrompt},
-				{Role: "user", Content: answer.UserMessage(c, q.Text)},
+				{Role: "user", Content: answer.UserMessage(it.c, it.q.Text)},
 			},
 		})
 		if err != nil {
 			if ctx.Err() != nil {
 				return errors.New("interrupted; rerun to resume")
 			}
-			return fmt.Errorf("%s: %w", q.ID, err)
+			return fmt.Errorf("%s: %w", it.q.ID, err)
 		}
 		out := answer.Parse(resp.Content)
 		rec := GenRecord{
-			QID: q.ID, Context: c, Output: out, Claims: answer.Claims(out.Explanation, c),
+			QID: it.q.ID, Context: it.c, Output: out, Claims: answer.Claims(out.Explanation, it.c),
 			Raw: resp.Content, Usage: resp, At: time.Now().UTC().Format(time.RFC3339),
 		}
-		if err := st.Append(q.ID, rec); err != nil {
+		if err := st.Append(it.q.ID, rec); err != nil {
 			return err
 		}
-		n++
-		fmt.Fprintf(os.Stderr, "[%d/%d] %s  %q (gold %q)  in=%d out=%d\n", n, todo, q.ID, out.Answer, q.Answers[0], resp.PromptTokens, resp.CompletionTokens)
+		fmt.Fprintf(os.Stderr, "[%d/%d] %s  %q (gold %q)  in=%d out=%d\n", i+1, len(todo), it.q.ID, out.Answer, gold(it.q), resp.PromptTokens, resp.CompletionTokens)
 	}
 	return nil
 }

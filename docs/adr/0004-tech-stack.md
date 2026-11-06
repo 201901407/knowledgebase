@@ -63,6 +63,8 @@
   - Each stage (retrieve → generate → judge) appends one JSON line per question when that question finishes. On a rerun, questions already in the file are skipped.
   - `config_hash` is computed over everything that can change a result: model ids, prompt template versions, decoding parameters, chunk size, retrieval parameters and the subset id list. Changing any of these writes to a new directory, so stale and fresh results can never mix.
   - Stages are separate files, so a later stage (for example, the judge) can be rerun without paying for an earlier one again.
+  - **A stage with its own settings gets its own directory**, keyed by those settings plus the name of the directory it reads. S's split replies are in `plan-<hash>/plan.jsonl`, and S's retrieve config names that directory. B3's and S's answers are in `<system>-<hash>/generate.jsonl`, whose config holds the generator settings plus the retrieve directory's name. Changing the generator never reruns retrieval, and a new retrieval gives a new answer directory.
+  - The answer stage rebuilds each context from the recorded ranked list and stops if the result differs from the recorded context. The generator therefore reads exactly the context that the context metrics scored.
   - A crash can leave at most one half-written last line. It is ignored on load, and that question is rerun.
   - Only successful results are written. Rate-limit errors and timeouts are retried with backoff and never recorded as answers.
 - **When to revisit:** continuous, multi-step ingestion from live sources (fetch, parse, chunk, embed, index, each retried on its own) is a durable workflow problem, and Temporal fits it.

@@ -39,4 +39,4 @@ tune-chunks: build
 
 ## eval: rebuild every metric from the committed raw outputs (no API keys, no models)
 eval: build
-	$(KB) score $$(ls -d runs/*/C1-* runs/mhr/B[123]-* 2>/dev/null)
+	$(KB) score $$(ls -d runs/*/C1-* runs/mhr/B[123]-* runs/mhr/S-* 2>/dev/null)

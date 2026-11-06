@@ -47,15 +47,38 @@ The LLM is used only where language understanding is required. Every other step 
 - **Each query (every need, plus the original question) runs B3's retrieval pipeline unchanged:**
   - BM25 top 50 and exact dense top 50 on the same index;
   - merged by RRF (k = 60);
-  - the fused top 50 reranked by the same cross-encoder (ADR-0007).
+  - the fused top *d* reranked by the same cross-encoder (ADR-0007).
 - **The reranker scores each chunk against the query that retrieved it**, not against the whole question. This is the one change in this step.
+- **Per-query rerank depth *d* ∈ {20, 50},** chosen on the tuning set by the rule below.
 
 ### Why
 
-- **Clean attribution.** S differs from B3 only in the split, the per-need scoring and how the budget is shared. Search settings, depths, fusion and models are inherited. So a gain can't come from a different search setup, and each S component can be ablated on its own. Nothing here is tuned.
-- **Quality first, cost reported.** With *k* queries, S reranks about *k* times as many (question, chunk) pairs as B3. The goal is the best context layer, not one held to the baseline's compute. S's results are reported with their reranking and LLM cost next to B3's, so the trade-off is explicit.
+- **Clean attribution.** S differs from B3 only in the split, the per-need scoring and how the budget is shared. Search settings, fusion and models are inherited. So a gain can't come from a different search setup, and each S component can be ablated on its own.
+- **Quality first, cost reported.** With *k* queries, S reranks *k* × *d* pairs per question, against B3's 50. The goal is the best context layer, not one held to the baseline's compute. Extra compute is spent only where it measurably helps, and S's reranking and LLM cost are reported next to B3's.
+- **Why depth is worth testing.** Each query gets about 4 of the roughly 16 context slots. In B3's whole-question merged list, needed chunks sit deep: 71% are within rank 20, 94% within rank 50, and 13% of the needed chunks in B3's contexts came from ranks 21–50. So 20 would be too shallow for B3. Focused queries should rank their chunk higher, which is the premise of splitting, so 20 may be enough for S. That is measured, not assumed.
 
-**Rejected.** *Compute-matched reranking* (each query reranks only its top ⌈50 / *k*⌉, so S does no more reranking than B3): it would constrain S to win a narrower claim. Kept as a potential optimisation below.
+### Depth rule, fixed before running
+
+On the MultiHop-RAG tuning split (retrieval-only, reusing one recorded split), S runs at *d* = 20 and *d* = 50.
+- **Use 20 unless 50 covers at least 3 more questions (about 4 points) of the 75 answerable ones.**
+- Smaller gaps are within noise at this size, and don't justify 2.5× the reranking.
+
+### Result: *d* = 20
+
+Tuning split, 75 answerable questions. One recorded split (plan-v2) serves both runs. All S records were cross-checked by an independent re-implementation of the round-robin, fusion and ranking arithmetic and the coverage rule, with no discrepancies.
+
+| | B3 | S, *d* = 20 | S, *d* = 50 |
+|---|---|---|---|
+| All-evidence coverage | 30.7% | **46.7%** | 46.7% |
+| Evidence recall | 58.6% | 71.1% | 74.3% |
+| Reranked pairs per question | 50 | about 69 | about 172 |
+| Time for 100 questions (Apple GPU) | 5.1 min | 6.6 min | 16.9 min |
+
+- **Decision: *d* = 20.** Depth 50 covers the same 35 questions, so the rule (50 only with at least 3 more) keeps 20. It costs about 1.4× B3's reranking, against 3.4× at depth 50.
+- Depth 50 does recover 3.2 more points of evidence recall. That is noted, but it doesn't complete any additional question's evidence.
+- The S − B3 gain on the tuning split: +16.0 points all-evidence coverage (paired bootstrap 95% CI [+6.7, +25.3]); S gains 13 questions and loses 1. These are tuning-set figures on the questions S was developed on, so the eval split is the real test.
+
+**Rejected.** *Compute-matched reranking* (each query reranks only its top ⌈50 / *k*⌉, so S does no more reranking than B3): a fixed compute cap, rather than measured value, would decide S's depth.
 
 ## 3. Sharing the budget across needs (decided)
 
@@ -134,7 +157,8 @@ The brief needs only one ablation. These were kept because three of them are fre
 
 ### Tuning list
 
-**Only the split prompt's wording**, iterated on the MultiHop-RAG tuning split only, with at most 3 recorded revisions.
+1. **The split prompt's wording**, iterated on the MultiHop-RAG tuning split only, with at most 3 recorded revisions.
+2. **Per-query rerank depth** (20 or 50), by the rule in section 2.
 Nothing else is tuned. Chunk size, models and depths are inherited from B3 (ADR-0007), and S has no thresholds.
 
 ## 8. Anchors (implementation rule, fixed before any S run)
@@ -142,15 +166,16 @@ Nothing else is tuned. Chunk size, models and depths are inherited from B3 (ADR-
 An **anchor** is a span of the question that a search must not lose. Anchors are found deterministically, by generic surface features only:
 1. **Quoted spans:** text inside `"…"`, `“…”`, `‘…’` or `'…'`. A single quote counts only at a word boundary, so possessives like *Beyoncé's* aren't quotes.
 2. **Dates:** a month name with an optional day and year (*October 6, 2023*, *December 2023*), an ISO date, or a standalone 4-digit year from 1900 to 2099.
-3. **Names:** a run of capitalised words (letters, digits, `&`, `-` and `'` allowed inside a word), skipping the question's first word. Short connector words (*of*, *the*, *and*, *de*, …) are allowed between capitalised words. Spans already inside a quoted span or date aren't counted twice.
+3. **Names:** a run of capitalised words (letters, digits, `&`, `-` and `'` allowed inside a word), skipping the question's first word. Short connector words (*of*, *the*, *for*, *de*, *del*, *da*, *di*, *du*, *la*, *le*, *van*, *von*) are allowed between capitalised words. *And* is not a connector: in questions it joins separate names (*TechCrunch and The Verge*) far more often than it sits inside one. A possessive (*'s*, *’s*, or a bare apostrophe after *s*) ends a name and is dropped: *Taylor Swift's* → *Taylor Swift*; *Buffalo Bills'* → *Buffalo Bills*; *Australia's Davis Cup* → *Australia* and *Davis Cup*. Capitalised adjectives (*European*, *Roman*) also become anchors. A generic rule can't tell them from names without word lists, and the S − anchor check ablation measures whether the rule helps overall. Spans already inside a quoted span or date aren't counted twice.
+4. **Order and duplicates:** anchors are listed in question order, and repeats (ignoring case) are dropped.
 
-- An anchor is **covered** if some generated need contains it, case-insensitively.
+- An anchor is **covered** if some generated need contains it as whole words, ignoring case, punctuation and spacing. So *The Independent Life and Style* covers *The Independent - Life and Style*. Only needs that are searched as needs count: repeats, and a need that just copies the original question, are dropped first. Otherwise a split that echoes the question would switch the anchor check off.
 - All uncovered anchors are joined, in question order, into **one rule-added need**: a keyword query, so the LLM's omissions add at most one query.
+- **Revision (plan-v2), made on the tuning splits before any S result was scored:** the first version treated *and* as a connector and compared anchors as exact substrings. That produced spurious rule needs in 13 of 100 tuning questions (fused names such as *TechCrunch and The Verge*, and sources rewritten without a hyphen).
 - The detector and the covered test are unit-tested on both benchmarks' question styles before any S run.
 
 ## Potential optimisations (not built)
 
-- **Compute-matched reranking.** Each of *k* queries reranks only its top ⌈50 / *k*⌉ candidates, so S does no more reranking than B3. The context holds about 16 chunks shared across 3–4 queries, so a smaller per-query depth may lose little. It is worth measuring if S's reranking cost matters in production.
 
 - **Iterative retrieval for sequential questions.** Resolve the first need's answer (for example, the director's name), then search for the dependent need with it. This is the IRCoT-style loop. It costs one or more extra LLM calls per question and is the natural extension if MuSiQue's failure analysis shows bridge needs going unfound. It is not built now. MultiHop-RAG has almost no sequential questions to tune it on, and tuning it on MuSiQue would spoil MuSiQue as the untouched transfer test (ADR-0006 section 6). If it is attempted later as a stretch goal, it needs its own tuning questions, kept separate from MuSiQue's eval split, and an ADR recording that decision first.
 

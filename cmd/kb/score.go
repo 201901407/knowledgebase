@@ -148,27 +148,30 @@ func runScore(args []string) error {
 	fmt.Println("Per run")
 	printHeader()
 	for _, r := range runs {
-		printRow(r.cfg.Bench+" "+shortModel(r.cfg.Model), r.scores)
+		printRow(r.cfg.System+" "+r.cfg.Bench+" "+shortModel(r.cfg.Model), r.scores)
 		for _, t := range types(r.scores) {
 			printRow("  "+t, filterType(r.scores, t))
 		}
 	}
 
-	byModel := map[string][]QScore{}
-	var models []string
+	// Pool runs of the same system and generator (C1 across benchmarks); with exactly two
+	// groups, compare them paired: the second given minus the first.
+	pooled := map[string][]QScore{}
+	var groups []string
 	for _, r := range runs {
-		if _, ok := byModel[r.cfg.Model]; !ok {
-			models = append(models, r.cfg.Model)
+		g := r.cfg.System + " " + shortModel(r.cfg.Model)
+		if _, ok := pooled[g]; !ok {
+			groups = append(groups, g)
 		}
-		byModel[r.cfg.Model] = append(byModel[r.cfg.Model], r.scores...)
+		pooled[g] = append(pooled[g], r.scores...)
 	}
-	fmt.Println("\nPooled by model")
+	fmt.Println("\nPooled by system and generator")
 	printHeader()
-	for _, m := range models {
-		printRow(shortModel(m), byModel[m])
+	for _, g := range groups {
+		printRow(g, pooled[g])
 	}
-	if len(models) == 2 {
-		comparePaired(models[1], models[0], byModel[models[1]], byModel[models[0]])
+	if len(groups) == 2 {
+		comparePaired(groups[1], groups[0], pooled[groups[1]], pooled[groups[0]])
 	}
 	return nil
 }
@@ -200,7 +203,7 @@ func comparePaired(a, b string, sa, sb []QScore) {
 			clA, clB = append(clA, s.Clean), append(clB, o.Clean)
 		}
 	}
-	fmt.Printf("\nPaired: %s minus %s on %d shared questions (95%% bootstrap CI, 10k resamples)\n", shortModel(a), shortModel(b), len(acA))
+	fmt.Printf("\nPaired: %s minus %s on %d shared questions (95%% bootstrap CI, 10k resamples)\n", a, b, len(acA))
 	d, lo, hi := metrics.PairedBootstrap(acA, acB, 10000)
 	fmt.Printf("  answer accuracy      %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
 	d, lo, hi = metrics.PairedBootstrap(clA, clB, 10000)
@@ -208,7 +211,7 @@ func comparePaired(a, b string, sa, sb []QScore) {
 }
 
 func printHeader() {
-	fmt.Printf("  %-22s %4s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
+	fmt.Printf("  %-26s %4s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
 		"", "n", "parsed", "acc", "f1", "abstain", "clean", "uncited", "invalid", "in", "out", "reason", "ms")
 }
 
@@ -248,7 +251,7 @@ func printRow(label string, ss []QScore) {
 	if nf1 == n {
 		f1s = fmt.Sprintf("%6.1f%%", 100*f1/nf1)
 	}
-	fmt.Printf("  %-22s %4d %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
+	fmt.Printf("  %-26s %4d %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
 		label, len(ss), pct(parsed), pct(acc), f1s, pct(abst), pct(clean), ratio(uncited, claims), ratio(invalid, cits),
 		in/n, out/n, rsn/n, ms/n)
 }

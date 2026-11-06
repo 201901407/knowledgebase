@@ -5,10 +5,11 @@ Each architectural decision is recorded here. Code and docs that depend on a dec
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-benchmark-selection.md) | Benchmark selection | Accepted (amended by 0003) |
-| [0002](0002-document-chunk-model.md) | Document, chunk and citation model | Accepted (open questions resolved by 0005) |
-| [0003](0003-evaluation-protocol.md) | Evaluation protocol | Accepted (amended by 0004, 0005) |
-| [0004](0004-tech-stack.md) | Tech stack and run model | Accepted (amended by 0005) |
-| [0005](0005-models-and-budget.md) | Models, tokenizer and evidence budget | Accepted |
+| [0002](0002-document-chunk-model.md) | Document, chunk and citation model | Accepted (open questions resolved by 0005; amended by 0006) |
+| [0003](0003-evaluation-protocol.md) | Evaluation protocol | Accepted (amended by 0004, 0005, 0006) |
+| [0004](0004-tech-stack.md) | Tech stack and run model | Accepted (amended by 0005, 0006) |
+| [0005](0005-models-and-budget.md) | Models, tokenizer and evidence budget | Accepted (amended by 0006) |
+| [0006](0006-retrieval-models-and-runtime.md) | Retrieval models, model runtime and tuning scope | Accepted |
 
 ## Template
 

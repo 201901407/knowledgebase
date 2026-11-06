@@ -1,6 +1,6 @@
 # ADR-0004: Tech stack and run model
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by [ADR-0005](0005-models-and-budget.md#amendment-to-adr-0004), [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0004))
 - **Depends on:** [ADR-0002](0002-document-chunk-model.md) (one shared index, sentence-span citations) and [ADR-0003](0003-evaluation-protocol.md) (systems, raw outputs, `make eval` / `make eval-live`), which this ADR amends (see [Amendment to ADR-0003](#amendment-to-adr-0003))
 
 ## Decision summary
@@ -29,15 +29,13 @@
 | D5 | **Few moving parts** | Each extra service is more setup for a reviewer and another source of drift between their run and ours |
 | D6 | **Models are swappable** | Model choices may change with budget and rate limits; that should be a config change |
 
-The production stack named in the job description (Go, Temporal, OpenSearch, Postgres) is a secondary input. We use a component from it where it is the right tool for this workload.
-
 ## Decisions and why
 
 ### 1. Go for the system and the evaluation
 
-- **Why:** It is the stack we know best and the one the team uses in production. It produces one static binary, has fast and simple concurrency for parallel model calls under rate limits (D4), and its standard library covers HTTP, JSON and hashing.
+- **Why:** It produces one static binary, has fast and simple concurrency for parallel model calls under rate limits (D4), and its standard library covers HTTP, JSON and hashing.
 - **Cost accepted:** Python has more ready-made RAG and evaluation libraries. We need none of them. The metrics (EM/F1, coverage, citation precision and recall, bootstrap, McNemar) are short, deterministic functions. Writing them ourselves keeps them easy to audit and unit test (D1, D2).
-- **Python stays** only for the existing data-exploration scripts, which are not part of the system or the scored evaluation.
+- **Python stays** only for the existing data-exploration scripts, which are not part of the system or the scored evaluation. (Amended by [ADR-0006](0006-retrieval-models-and-runtime.md#4-runtime-native-process-apple-gpu-when-available): Python also runs the embedding and reranking process.)
 
 ### 2. OpenSearch as the search engine
 
@@ -72,7 +70,7 @@ The production stack named in the job description (Go, Temporal, OpenSearch, Pos
 ### 5. No cache layer
 
 - **Why not:** the resumable stage outputs already ensure no model call is paid for twice (D4). A separate response cache would store the same responses a second time, with its own keying and invalidation to get right.
-- **Embeddings and reranker scores** come from local, deterministic models, so they are recomputed (at ingest and query time) rather than stored.
+- ~~**Embeddings and reranker scores** come from local, deterministic models, so they are recomputed (at ingest and query time) rather than stored.~~ Superseded by [ADR-0006](0006-retrieval-models-and-runtime.md#5-stored-vectors-and-scores): measured embedding cost is high, so chunk vectors are stored per index build and reranker scores are recorded in the retrieve stage output.
 - **What a reviewer can do:**
   - `make eval` rebuilds every metric and table from the committed raw outputs with **no API keys** (D2).
   - `make eval-live` regenerates the raw outputs with their own keys.
@@ -128,5 +126,5 @@ ADR-0003 says "every LLM response is cached, keyed by a hash of (model, prompt, 
 
 ## Open questions
 
-- Which embedding model and reranker to use, and whether they run locally; decided in the models ADR. If an API embedding model is chosen, the decision to recompute embeddings needs revisiting.
+- ~~Which embedding model and reranker to use, and whether they run locally~~: resolved in [ADR-0006](0006-retrieval-models-and-runtime.md) (local BGE models, native process).
 - The exact OpenSearch version to pin; chosen when the Compose file is written, as the newest stable release with hybrid search support.

@@ -1,6 +1,6 @@
 # ADR-0003: Evaluation protocol
 
-- **Status:** Accepted (amended by [ADR-0004](0004-tech-stack.md#amendment-to-adr-0003))
+- **Status:** Accepted (amended by [ADR-0004](0004-tech-stack.md#amendment-to-adr-0003), [ADR-0005](0005-models-and-budget.md#amendment-to-adr-0003), [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0003))
 - **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmark selection), which this ADR amends (see [Amendment to ADR-0001](#amendment-to-adr-0001))
 - **Evidence:** `scripts/check_datasets.py`, `data/checks/*_flags.jsonl`, and the split analysis described below
 
@@ -28,7 +28,7 @@ The rest of this ADR explains **why** each choice was made and which alternative
 - **Cost.** Each eval question passes through about 8 systems plus judging, roughly 23 LLM calls. 300 questions is about 6,900 calls; all 2,556 would be about 59,000.
 - **Most of the full set isn't independent.** The 2,255 non-null MultiHop-RAG queries share only **974 distinct evidence-article sets** (up to 26 queries per set). After de-duplication, only about 1,275 independent questions exist (974 groups plus 301 null).
 - **Returns shrink quickly.** The 95% margin on a single accuracy figure is at most ±5.7 points at n = 300, against ±2.7 at n = 1,275: about 4× the cost for about half the margin. Paired system comparisons on the same questions are tighter than single-score margins.
-- **The assignment allows it,** provided the subset is documented and reproducible.
+- **A documented, reproducible subset** supports the same conclusions at a fraction of the cost.
 - **Precedent.** IRCoT (Trivedi et al., ACL 2023), a widely used multi-hop RAG method evaluated on MuSiQue, used 100 tuning and 500 test questions per dataset.
 
 **Rejected.** *Full benchmark:* unaffordable, and mostly near-duplicates. *Fewer than 200 eval questions:* margins of ±7 points or more would hide realistic gains.
@@ -58,6 +58,8 @@ The rest of this ADR explains **why** each choice was made and which alternative
 
 ### 1.5 MuSiQue: train for tuning, dev for eval, answerable only
 
+> Amended by [ADR-0006](0006-retrieval-models-and-runtime.md#6-tuning-scope-multihop-rag-only): every setting is tuned on MultiHop-RAG only; MuSiQue train serves only the generator-selection experiment, and MuSiQue is run once with frozen settings.
+
 **Decision.** Tune on 50 questions from MuSiQue **train**, and evaluate on 200 from **dev**, filtered and sampled as follows:
 - Drop questions with fewer than 2 distinct gold titles (54 in dev, 2.2%).
 - Drop duplicate question texts.
@@ -66,7 +68,7 @@ The rest of this ADR explains **why** each choice was made and which alternative
 
 **Why.**
 - **Test has no released answers**, so dev is the only scorable split. Train is fully disjoint from dev, so tuning on it can't leak.
-- **Fewer than 2 titles** breaks hard requirement 2.
+- **Fewer than 2 titles** isn't a multi-document question.
 - **One per final sub-question:** dev's 2,417 questions contain only **781 distinct final steps**; 84% share their final step with another question. One broken step ("about 400 years") is reused in 28 questions. Without this rule, errors are correlated and the effective sample is much smaller than it looks.
 - **Answerable only:** MuSiQue was built for reading comprehension over 20 given paragraphs. We use it in the pooled open-corpus setting common in RAG research. Its unanswerable twins were made by removing a gold paragraph from the twin's own 20, but in **2,417 of 2,417 pairs** that paragraph is still in the pooled corpus via the answerable twin, so the "unanswerable" label is wrong. Abstention is measured on MultiHop-RAG's null queries, which were built for a shared corpus.
 
@@ -98,7 +100,7 @@ IDs are used in configs, run directories and EVAL.md tables, so every number tra
 ### 2.1 Why these baselines
 
 - **B3 is the comparison that counts.** Beating only BM25 or dense retrieval is unconvincing; hybrid retrieval with reranking is the strong standard practice. S is judged against B3.
-- **B1 and B2** show how much each retrieval family contributes, and they're what reviewers expect to see.
+- **B1 and B2** show how much each retrieval family contributes, and they're the standard reference points.
 - **B0** measures contamination: Wikipedia (2021) and late-2023 news may be partly memorised. If B0 scores high, retrieval gains look small, and we need to know that.
 
 ### 2.2 Why the floor and ceiling rows
@@ -142,13 +144,13 @@ Both benchmarks give us gold evidence (MultiHop-RAG: verbatim facts with source 
 | | Uncited-claim rate (target 0); share of answers citing 2+ distinct documents | | Deterministic |
 | Cost | LLM calls, tokens and latency per query | | Logged |
 
-**Why all-evidence coverage is a headline metric.** It is the direct measurement of hard requirement 2. Per-fact recall can look good while one of two required documents is always missing; coverage only counts a query when **all** of its documents arrive.
+**Why all-evidence coverage is a headline metric.** It is the direct measurement of multi-document retrieval. Per-fact recall can look good while one of two required documents is always missing; coverage only counts a query when **all** of its documents arrive.
 
 **Why answer accuracy is reported per type on MultiHop-RAG.** About 52% of answers are yes/no and the floor is 53%, so a pooled accuracy figure hides most of the signal. Inference questions (entity answers) separate systems far better.
 
 **Why both abstention rates.** Abstaining on everything scores perfectly on null queries. The wrong-abstain rate on answerable queries is what stops that.
 
-**Why the system outputs both a short answer and a cited explanation.** The benchmarks grade short labels (deterministic scoring), while the assignment requires grounded, claim-level cited synthesis. Each system returns both, and each is scored by the metrics for it.
+**Why the system outputs both a short answer and a cited explanation.** The benchmarks grade short labels (deterministic scoring), while the system's purpose is grounded synthesis with claim-level citations. Each system returns both, and each is scored by the metrics for it.
 
 ### 3.3 Answer normalisation
 
@@ -168,7 +170,7 @@ Both cite gold paragraphs {18, 2}, so id matching scores both as perfect. Only r
 2. A claim with no real support next to a real citation, i.e. a hallucination
 3. A valid citation to a non-gold passage that states the same fact. One MultiHop-RAG article is evidence for 496 queries, and many articles repeat the same story.
 
-This is hard requirement 1 (every claim traces to a source), so without the judge that claim would rest on no measurement.
+Every claim tracing to a supporting source is the system's central promise, so without the judge that promise would rest on no measurement.
 
 **Judge design.**
 - **One narrow task:** "Does passage P support claim C? yes/no." No open-ended grading. The judge sees the cited sentence within its chunk, so reference words like "He" can be resolved, but support is judged on the cited sentence (see ADR-0002, section 7).
@@ -232,7 +234,7 @@ ADR-0001 stated that abstention is measured on both benchmarks, using MuSiQue-Fu
 
 **Positive**
 - Every reported number is reproducible from committed ids, seeds, configs and raw outputs.
-- The pass/fail requirements each have a direct measurement: coverage (requirement 2), per-claim support (requirement 1), and a fair, significance-tested comparison (requirement 3).
+- Each core property has a direct measurement: all-evidence coverage (multi-document retrieval), per-claim support (provenance), and a fair, significance-tested comparison (the gain over baselines).
 - Floor and ceiling rows make the size of any gain interpretable.
 
 **Negative**

@@ -1,6 +1,6 @@
 # ADR-0002: Document, chunk and citation model
 
-- **Status:** Accepted
+- **Status:** Accepted (open questions resolved by 0005; amended by [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002))
 - **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmarks), [ADR-0003](0003-evaluation-protocol.md) (metrics that use these spans)
 
 ## Decision summary
@@ -31,7 +31,7 @@ Ids are checked for collisions at ingestion. The paragraph order is deterministi
 
 ### Why
 
-- **One title = one document for MuSiQue.** Hard requirement 2 counts *distinct source documents*. The pooled corpus has 21,100 paragraphs but only **17,629 distinct Wikipedia articles**. Some questions' gold paragraphs come from the same article (e.g. two "Josip Broz Tito" paragraphs). If every paragraph were a document, those questions would wrongly count as multi-document. Grouping by title counts sources honestly and matches MultiHop-RAG, where an article is the source.
+- **One title = one document for MuSiQue.** Multi-document means *distinct source documents*. The pooled corpus has 21,100 paragraphs but only **17,629 distinct Wikipedia articles**. Some questions' gold paragraphs come from the same article (e.g. two "Josip Broz Tito" paragraphs). If every paragraph were a document, those questions would wrongly count as multi-document. Grouping by title counts sources honestly and matches MultiHop-RAG, where an article is the source.
 - **Unmodified text.** Citations are character offsets. Any cleaning (whitespace, quotes, Unicode) before computing offsets would make them point at text that doesn't exist in the source. Normalisation, where needed, happens only inside search and matching, never in the stored text.
 - **Hash-based ids.** They're stable across runs and machines, and don't depend on file order, so raw outputs from different runs refer to the same documents.
 
@@ -45,10 +45,10 @@ Ids are checked for collisions at ingestion. The paragraph order is deterministi
 
 1. Split each document into paragraphs (blank-line breaks in MultiHop-RAG, where all 609 articles have them; original paragraph boundaries in MuSiQue).
 2. Pack consecutive paragraphs into a chunk until the **target size** is reached. A chunk never crosses a document boundary.
-3. A paragraph larger than the maximum is split at **sentence boundaries**.
+3. A paragraph larger than the maximum is split at **sentence boundaries**. A single sentence over the target stays whole ([ADR-0006](0006-retrieval-models-and-runtime.md#7-oversized-sentences-stay-whole)).
 4. **No overlap** between chunks.
 5. Sizes are counted in tokens with one fixed tokenizer, the same one used for every token budget.
-6. The target size is chosen from **{128, 256, 512} tokens** on the tuning set, by the **strongest baseline's (B3) all-evidence coverage** at the fixed evidence budget.
+6. The target size is chosen from **{128, 256, 512} tokens** on the tuning set (amended by [ADR-0006](0006-retrieval-models-and-runtime.md#3-chunk-size-grid-128-256-320): grid {128, 256, 320}, chosen on the MultiHop-RAG tuning set), by the **strongest baseline's (B3) all-evidence coverage** at the fixed evidence budget.
 
 ### Why
 
@@ -78,9 +78,9 @@ Ids are checked for collisions at ingestion. The paragraph order is deterministi
 
 ### Why
 
-- **Sentence spans rather than chunk spans.** The assignment asks for claim-level citations to *specific source locations*. A 250-token chunk is a location; the one or two sentences that state the fact are a specific one. Smaller spans also make the citation judge (ADR-0003) more accurate, because it checks a claim against the text that supports it, not a block that merely contains it. Sentence spans are free: sentences are segmented during chunking anyway.
+- **Sentence spans rather than chunk spans.** A 250-token chunk is a location; the one or two sentences that state the fact are a specific one. Smaller spans also make the citation judge (ADR-0003) more accurate, because it checks a claim against the text that supports it, not a block that merely contains it. Sentence spans are free: sentences are segmented during chunking anyway.
 - **Handles instead of raw offsets.** LLMs copy long numbers unreliably. Asking for character offsets would produce citations that are off by a few characters or invented. A handle is short, and resolving it is deterministic code.
-- **Only in-context spans are valid.** This is a mechanical guarantee for hard requirement 1. A citation must point at text the model was actually shown, so a fabricated or out-of-context citation can't pass silently.
+- **Only in-context spans are valid.** This is a mechanical guarantee that every claim traces to text the model was shown. A citation must point at text the model was actually shown, so a fabricated or out-of-context citation can't pass silently.
 - **Offsets into the original text** make every citation checkable by anyone: slice the document at `start:end`.
 
 **Rejected.** *Chunk-span citations:* simpler, but coarser, and they weaken the judge. *Model-generated offsets or quotes:* unreliable; quotes would need fuzzy matching back to the source.
@@ -93,7 +93,7 @@ Ids are checked for collisions at ingestion. The paragraph order is deterministi
 
 ### Decision
 
-Each chunk's **searchable text** is `title · source · date` (MuSiQue: `title`) followed by the chunk text. The same header is shown with the chunk in the LLM's context, and counts toward the evidence budget equally for every system. Offsets and citations cover the chunk text only, never the header.
+Each chunk's **searchable text** is `title · source · date` (MuSiQue: `title`) followed by the chunk text (joined by a newline, [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002)). The same header is shown with the chunk in the LLM's context, and counts toward the evidence budget equally for every system. Offsets and citations cover the chunk text only, never the header.
 
 ### Why
 

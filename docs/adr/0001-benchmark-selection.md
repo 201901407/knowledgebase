@@ -14,20 +14,20 @@ Both benchmarks run through the same system, baselines, LLM and context budget. 
 
 ## Context
 
-The assignment's benchmark must be open, must test questions that need evidence from **at least two distinct source documents**, and must support **claim-level citations to specific source locations** (hard requirements 1–3). Because the comparisons must be convincing, labels have to be clean enough that real gains are bigger than the noise.
+The system's core claims (assembling evidence from **at least two distinct source documents**, and **claim-level citations to specific source locations**) can only be measured on an open benchmark whose questions and gold labels exercise both. Because the comparisons must be convincing, labels have to be clean enough that real gains are bigger than the noise.
 
 ### Decision drivers
 
-| # | Driver | Source |
+| # | Driver | Why it matters |
 |---|---|---|
-| D1 | Every question needs 2+ distinct documents, and gold labels prove it | Hard requirement 2 |
-| D2 | Gold evidence at passage or span level, so citations can be scored | Hard requirement 1 |
-| D3 | One shared corpus to retrieve from, not per-question passage sets | "Context layer" scope |
-| D4 | Low label noise and few shortcuts | Evaluation rigor |
-| D5 | Answers that can't be guessed, so answer accuracy separates systems | Evaluation rigor |
-| D6 | Realistic documents, so ingestion and chunking choices matter | Deliverable 1 |
-| D7 | Pinned, licensed, reproducible data | Hard requirement 4 |
-| D8 | Unanswerable questions, to measure abstention | Provenance |
+| D1 | Every question needs 2+ distinct documents, and gold labels prove it | A single-document question can't test multi-document context assembly |
+| D2 | Gold evidence at passage or span level, so citations can be scored | Without located gold evidence, citation quality can't be measured |
+| D3 | One shared corpus to retrieve from, not per-question passage sets | A context layer retrieves from a whole knowledge base, not a handed-over shortlist |
+| D4 | Low label noise and few shortcuts | Real gains must be larger than label noise |
+| D5 | Answers that can't be guessed, so answer accuracy separates systems | Guessable answers hide differences between systems |
+| D6 | Realistic documents, so ingestion and chunking choices matter | Toy passages make ingestion decisions untestable |
+| D7 | Pinned, licensed, reproducible data | Others must be able to rerun the evaluation on the same data |
+| D8 | Unanswerable questions, to measure abstention | A grounded system must say when the evidence isn't there |
 
 ## Options considered
 

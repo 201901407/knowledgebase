@@ -1,6 +1,6 @@
 # ADR-0005: Models, tokenizer and evidence budget
 
-- **Status:** Accepted. The generator was chosen by the pre-declared experiment in section 2. The embedding model and reranker are decided separately.
+- **Status:** Accepted (amended by [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0005)). The generator was chosen by the pre-declared experiment in section 2. The embedding model and reranker are decided in ADR-0006.
 - **Depends on:** [ADR-0002](0002-document-chunk-model.md) (chunks, headers, sentence handles), [ADR-0003](0003-evaluation-protocol.md) (systems, tuning split, metrics), which this ADR amends, and [ADR-0004](0004-tech-stack.md) (OpenAI-compatible `LLM` interface, resumable stage outputs)
 - **Evidence:** `scripts/measure_tokens.py`; generator-selection runs under `runs/{mhr,musique}/C1-*` (section 2.5), scored by `kb score`
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | D1 | **The context must be the bottleneck, not the generator** | If the generator fails even with perfect evidence, better context can't show up as better answers, and generator errors get misread as context-layer errors |
 | D2 | **Little parametric knowledge of the corpus** | A model that remembers the late-2023 news answers from memory, which hides the effect of retrieval (B0 measures this) |
-| D3 | **Reproducible for years** | Open-weights models, pinned and served by several providers, can be re-run even if one provider drops them. Vendor-only models get deprecated (Sarvam-M already has been). |
+| D3 | **Reproducible for years** | Open-weights models, pinned and served by several providers, can be re-run even if one provider drops them. Vendor-only models get deprecated. |
 | D4 | **Fair comparisons** | Every LLM-based system uses the same generator, prompt, decoding settings and evidence budget (ADR-0003 section 2.3) |
 | D5 | **Low cost** | The full evaluation, robustness re-run and confirmation run should cost a few dollars |
 
@@ -126,9 +126,9 @@ On MuSiQue, where answers need chained reasoning across paragraphs, the larger m
 These details weren't fixed by earlier ADRs; they are fixed here and apply to every later run.
 
 - **Offsets** on disk are Unicode code points (what Python's `text[start:end]` uses), end exclusive. This is ADR-0002's "character offsets" made precise.
-- **Chunk bounds:** the maximum chunk size equals the target and there is no minimum. This resolves ADR-0002's open question on min/max bounds.
+- **Chunk bounds:** the maximum chunk size equals the target and there is no minimum. This resolves ADR-0002's open question on min/max bounds. Exception: a single sentence over the target stays whole ([ADR-0006](0006-retrieval-models-and-runtime.md#7-oversized-sentences-stay-whole)).
 - **Budget accounting:** the evidence budget counts each chunk's header and text. Formatting (the `Source:` label and `[S#]` handles) isn't counted; it is the same for every system.
-- **MuSiQue tuning documents** are pooled from the train file by ADR-0002's rule (unique paragraphs per title, in order of first appearance).
+- **MuSiQue tuning documents** are pooled from the train file by ADR-0002's rule (unique paragraphs per title, in order of first appearance). Used only by the generator-selection experiment ([ADR-0006](0006-retrieval-models-and-runtime.md#6-tuning-scope-multihop-rag-only)).
 - **Question ids:** MultiHop-RAG has no ids, so each query's id is `mhr-q-` plus 10 hex characters of SHA-256 of its text (all 2,556 query texts are unique). MuSiQue keeps its own ids.
 - **Splits** (`kb split`, id lists in `data/splits/`):
   - A null MultiHop-RAG query has no evidence articles, so each forms its own group.
@@ -184,5 +184,5 @@ The budget above reflects these scope rules, which amend ADR-0003:
 
 ## Open questions
 
-- The embedding model and the reranker, and where they run.
+- ~~The embedding model and the reranker, and where they run~~: resolved in [ADR-0006](0006-retrieval-models-and-runtime.md).
 - The exact Qwen and Gemini Flash versions, pinned when those runs start.

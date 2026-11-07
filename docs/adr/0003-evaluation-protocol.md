@@ -1,6 +1,6 @@
 # ADR-0003: Evaluation protocol
 
-- **Status:** Accepted (amended by [ADR-0004](0004-tech-stack.md#amendment-to-adr-0003), [ADR-0005](0005-models-and-budget.md#amendment-to-adr-0003), [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0003))
+- **Status:** Accepted (sections 3.6 provenance and 3.7 pre-eval checklist added; amended by [ADR-0004](0004-tech-stack.md#amendment-to-adr-0003), [ADR-0005](0005-models-and-budget.md#amendment-to-adr-0003), [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0003))
 - **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmark selection), which this ADR amends (see [Amendment to ADR-0001](#amendment-to-adr-0001))
 - **Evidence:** `scripts/check_datasets.py`, `data/checks/*_flags.jsonl`, and the split analysis described below
 
@@ -141,7 +141,7 @@ Both benchmarks give us gold evidence (MultiHop-RAG: verbatim facts with source 
 | | Abstention: correct-abstain rate on null queries **and** wrong-abstain rate on answerable queries | ⭐ | Deterministic |
 | Citation | Per-claim citation precision and recall (ALCE-style support) | ⭐ | LLM judge |
 | | Gold-overlap citation precision: share of citations that overlap gold evidence | | Deterministic |
-| | Uncited-claim rate (target 0); share of answers citing 2+ distinct documents | | Deterministic |
+| | ~~Uncited-claim rate (target 0)~~ **Provenance failures:** factual claims without a valid citation (target 0; section 3.6); share of answers citing 2+ distinct documents | | Deterministic |
 | Cost | LLM calls, tokens and latency per query | | Logged |
 
 **Why all-evidence coverage is a headline metric.** It is the direct measurement of multi-document retrieval. Per-fact recall can look good while one of two required documents is always missing; coverage only counts a query when **all** of its documents arrive.
@@ -191,6 +191,49 @@ Every claim tracing to a supporting source is the system's central promise, so w
 ### 3.5 Headline metrics fixed in advance
 
 The ⭐ metrics above are declared now, before any system exists. That prevents choosing, after the fact, whichever metric happens to show a gain.
+
+### 3.6 Provenance: every factual claim cites its source (amended)
+
+**The problem.** The first answer prompt asked for a citation at the end of every explanation sentence. On the tuning split (context v2), the model still left many factual sentences without a valid citation:
+
+| Tuning, answers that don't abstain | B3 | S | C1 |
+|---|---|---|---|
+| Factual sentences without a valid citation | 21 / 139 (15%) | 17 / 149 (11%) | 11 / 148 (7%) |
+| Answers with at least one | 30% | 25% | 16% |
+
+Most are a closing conclusion that combines facts cited just before it ("Thus X reported it before Y did."). Some carry new facts from outside the evidence. Either way the claim doesn't trace to a source, which provenance doesn't allow.
+
+**Decision.**
+1. ~~**The prompt asks for it explicitly (`answer-v3`).** Rule 3 adds that a sentence that draws a conclusion from other sentences cites every sentence it relies on. The prompt is otherwise unchanged.~~ **Tried and rejected (see "Prompt revisions" below):** the prompt stays `answer-v2`, and provenance is enforced by the output gate (item 4).
+2. **What counts as a factual claim:** every explanation sentence of an answer that doesn't abstain. An abstention's explanation describes the evidence, not the world, so it isn't a factual claim. The test is deterministic: the short answer is the abstention text.
+3. **Provenance failure:** a factual claim with no valid citation. It is reported per system, with a target of 0, and replaces the uncited-claim rate, which also counted abstentions. The citation-clean rate is taken over answers that make factual claims.
+4. **Output gate:** the answer the system shows keeps only sentences with at least one valid citation, and only their valid citations. An answer left with no sourced sentence is shown as the abstention, so the system never states an answer it can't source. Abstentions are shown as they are. The raw reply keeps everything.
+   - **Why a gate:** instructions in the prompt didn't work for this generator (see "Prompt revisions"). A deterministic check on the output holds whatever the model writes, which is how grounding checks are usually enforced in production.
+   - **Cost accepted:** a removed sentence is often the closing conclusion. The short answer and the cited facts it rests on remain.
+   - **Reported, not hidden:** for each system, the sentences removed (the provenance failures, item 3) and the answers shown as an abstention. Headline accuracy stays on the generated short answer, as declared in section 3.5.
+   - **Considered for later:** strict structured output, where the model must give each sentence a non-empty list of handles. It fixes the cause, but it changes the answer format for every system and needs a re-run.
+5. **Support is still the judge's job (section 3.4).** A citation shows where a claim points; the judge checks that the cited sentences support it.
+
+**Decided on the tuning split.** The rule for adopting a revised prompt was fixed before running it. Adopt it if provenance failures fall for both B3 and S, and neither system's paired 95% CI on accuracy (revised − v2) lies entirely below zero. At most two prompt revisions are tried. If one is adopted, the eval answers of every LLM-based system are re-run with it. Retrieval is unchanged, and the `answer-v2` runs stay committed.
+
+**Prompt revisions (tuning, both rejected).** Change in answers with a provenance failure, against `answer-v2`, with paired 95% CIs:
+
+| Revision | What it added | B3 | S | C1 |
+|---|---|---|---|---|
+| 1 (`answer-v3`) | a clause in rule 3: a conclusion cites every sentence it relies on | +10.0 [+3, +17] | +4.0 [−3, +11] | +16.0 [+5.3, +26.7] |
+| 2 (`answer-v4`) | a separate rule: every sentence needs a handle, the last too; never write one without; the same in the format line | +5.0 [−4, +14] | +14.0 [+5, +23] | +17.3 [+6.7, +28] |
+
+Both made provenance worse; accuracy didn't move outside noise. In revision 2, 28 of S's 31 unsourced sentences were a closing "Thus… / So… / Both…" sentence. Telling this generator about conclusions makes it write more of them, still without handles. Instructions in the prompt therefore can't enforce provenance for this generator.
+
+**Rejected.** *Measure only:* the judge would score unsupported conclusions, but they still wouldn't point to a source. *Treat a conclusion as citing everything the answer cites:* it would turn a missing citation into an assumed one. *Flag but still show unsourced sentences:* the shown answer would still contain claims that don't trace to a source.
+
+### 3.7 Pre-eval checklist (amended)
+
+Before every eval run, on that benchmark's tuning split, with the frozen settings:
+1. **Read wrong answers.** About 20 per LLM-based system, each sorted by cause: missing evidence, wrong reasoning, wrong abstention, or a format or scoring issue. A cause the metrics treat unfairly is fixed on the tuning split, recorded in an ADR, and never fixed after the eval run.
+2. **Check each hard requirement against the tuning outputs:** provenance (section 3.6), evidence from 2+ documents, and a rebuild from raw outputs alone.
+
+**Why:** the audits check that numbers are computed as the rules say. They can't show that a rule is unfair to a reasonable answer, or that an output breaks a requirement. Two issues were found only after the first MultiHop-RAG eval run: multi-part yes/no answers that exact match scores wrong, and uncited conclusions. Both were visible on the tuning split.
 
 ---
 

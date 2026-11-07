@@ -1,0 +1,18 @@
+{
+  "system": "S",
+  "benchmark": "mhr",
+  "split": "tuning",
+  "split_ids_sha": "38501ae76b92",
+  "provider_base_url": "https://api.groq.com/openai/v1",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "answer-v3",
+  "prompt_sha": "22248ca61658",
+  "temperature": 0,
+  "seed": 7,
+  "max_completion_tokens": 1024,
+  "reasoning_effort": "low",
+  "tokenizer": "o200k_base",
+  "chunk_target_tokens": 128,
+  "evidence_budget_tokens": 2048,
+  "retrieve": "S-b18b3895e604"
+}

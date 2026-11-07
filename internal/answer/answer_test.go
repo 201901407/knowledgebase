@@ -93,3 +93,28 @@ func TestBuildSkipsWhatDoesNotFit(t *testing.T) {
 		t.Errorf("got ids %s truncated %v tokens %d", got, c.Truncated, c.EvidenceTokens)
 	}
 }
+
+func TestShownGate(t *testing.T) {
+	ok, bad := Citation{H: "S1", Valid: true}, Citation{H: "S9"}
+	o := Output{Parsed: true, Answer: "Yes", Explanation: "x"}
+	claims := []Claim{
+		{Text: "A [S1][S9].", Citations: []Citation{ok, bad}}, // kept, without the invalid citation
+		{Text: "So both agree."},                              // no citation: removed
+		{Text: "B [S9].", Citations: []Citation{bad}},         // only an invalid citation: removed
+	}
+	shown, kept, removed := Shown(o, claims)
+	if shown.Answer != "Yes" || removed != 2 || len(kept) != 1 || len(kept[0].Citations) != 1 || !kept[0].Citations[0].Valid {
+		t.Errorf("got answer %q removed %d kept %+v", shown.Answer, removed, kept)
+	}
+	shown, kept, removed = Shown(o, claims[1:])
+	if !IsAbstention(shown.Answer) || shown.Explanation != AbstainExplanation || kept != nil || removed != 2 {
+		t.Errorf("no sourced sentence left: want the abstention, got %+v removed %d", shown, removed)
+	}
+	abst := Output{Parsed: true, Answer: "insufficient information", Explanation: AbstainExplanation}
+	if shown, _, removed = Shown(abst, []Claim{{Text: AbstainExplanation}}); shown != abst || removed != 0 {
+		t.Errorf("an abstention is shown as it is: %+v removed %d", shown, removed)
+	}
+	if shown, _, _ = Shown(Output{}, nil); !IsAbstention(shown.Answer) {
+		t.Errorf("an unparsed reply is shown as the abstention: %+v", shown)
+	}
+}

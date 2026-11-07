@@ -12,11 +12,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"kb/internal/metrics"
 	"kb/internal/textproc"
 )
 
 // PromptVersion changes whenever SystemPrompt or the context format changes.
-const PromptVersion = "answer-v2" // v2: context format v2 (ContextFormat); prompt text unchanged
+const PromptVersion = "answer-v2" // v2: context format v2; prompt text unchanged (v3, v4 rejected: ADR-0003 section 3.6)
 
 // ContextFormat names how Build counts and lays out evidence; every retrieve config records it
 // (ADR-0007 section 4).
@@ -40,7 +41,7 @@ Rules:
 4. Cite only handles that appear in the evidence.
 5. If the evidence does not contain enough information to answer, reply exactly:
 ANSWER: ` + Abstain + `
-EXPLANATION: The evidence does not answer the question.`
+EXPLANATION: ` + AbstainExplanation
 
 // PromptHash identifies the exact prompt text in run configs.
 func PromptHash() string {
@@ -213,4 +214,39 @@ func Claims(expl string, c Context) []Claim {
 		out = append(out, cl)
 	}
 	return out
+}
+
+// AbstainExplanation is the explanation the prompt prescribes for an abstention.
+const AbstainExplanation = "The evidence does not answer the question."
+
+// IsAbstention reports whether a short answer is the abstention text, after normalisation.
+func IsAbstention(short string) bool {
+	return metrics.NormMHR(short) == metrics.NormMHR(Abstain)
+}
+
+// Shown applies the output gate (ADR-0003 section 3.6). It keeps only the explanation sentences
+// with at least one valid citation, each with only its valid citations. An answer left with no
+// such sentence, an unparsed reply among them, is shown as the abstention. An abstention is
+// shown as it is. removed counts the sentences dropped.
+func Shown(o Output, claims []Claim) (shown Output, kept []Claim, removed int) {
+	if o.Parsed && IsAbstention(o.Answer) {
+		return o, claims, 0
+	}
+	for _, c := range claims {
+		var valid []Citation
+		for _, ct := range c.Citations {
+			if ct.Valid {
+				valid = append(valid, ct)
+			}
+		}
+		if len(valid) == 0 {
+			removed++
+			continue
+		}
+		kept = append(kept, Claim{Text: c.Text, Citations: valid})
+	}
+	if len(kept) == 0 {
+		return Output{Parsed: true, Answer: Abstain, Explanation: AbstainExplanation}, nil, removed
+	}
+	return o, kept, removed
 }

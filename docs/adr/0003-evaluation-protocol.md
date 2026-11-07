@@ -190,6 +190,8 @@ Every claim tracing to a supporting source is the system's central promise, so w
 
 ### 3.5 Headline metrics fixed in advance
 
+*Amended by section 3.6: answer metrics grade the answer the system shows, after the output gate.*
+
 The ⭐ metrics above are declared now, before any system exists. That prevents choosing, after the fact, whichever metric happens to show a gain.
 
 ### 3.6 Provenance: every factual claim cites its source (amended)
@@ -210,7 +212,8 @@ Most are a closing conclusion that combines facts cited just before it ("Thus X 
 4. **Output gate:** the answer the system shows keeps only sentences with at least one valid citation, and only their valid citations. An answer left with no sourced sentence is shown as the abstention, so the system never states an answer it can't source. Abstentions are shown as they are. The raw reply keeps everything.
    - **Why a gate:** instructions in the prompt didn't work for this generator (see "Prompt revisions"). A deterministic check on the output holds whatever the model writes, which is how grounding checks are usually enforced in production.
    - **Cost accepted:** a removed sentence is often the closing conclusion. The short answer and the cited facts it rests on remain.
-   - **Reported, not hidden:** for each system, the sentences removed (the provenance failures, item 3) and the answers shown as an abstention. Headline accuracy stays on the generated short answer, as declared in section 3.5.
+   - **Reported, not hidden:** for each system, the sentences removed (the provenance failures, item 3) and the answers shown as an abstention.
+   - **Answer metrics grade the shown answer.** Accuracy, EM and F1, and both abstention rates use the answer the system shows, since that is the system's output; the gate is part of the system. The metrics themselves are the ones section 3.5 declared; only which output counts as the answer is fixed here. Accuracy on the generated answer is reported next to it, as "before the gate". Provenance and citation metrics use the generated reply, because on the shown answer they are zero by construction.
    - **Considered for later:** strict structured output, where the model must give each sentence a non-empty list of handles. It fixes the cause, but it changes the answer format for every system and needs a re-run.
 5. **Support is still the judge's job (section 3.4).** A citation shows where a claim points; the judge checks that the cited sentences support it.
 

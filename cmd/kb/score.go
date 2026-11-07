@@ -16,26 +16,27 @@ import (
 
 // QScore is the per-question result, derived only from the stage output and gold labels.
 type QScore struct {
-	Key          string  `json:"key"` // benchmark/qid
-	Type         string  `json:"type"`
-	Parsed       float64 `json:"parsed"`
-	Correct      float64 `json:"correct"`
-	F1           float64 `json:"f1"` // MuSiQue only (ADR-0003 section 3.2)
-	HasF1        bool    `json:"has_f1"`
-	Abstained    float64 `json:"abstained"`
-	Clean        float64 `json:"citation_clean"`
-	Claims       int     `json:"claims"`
-	Unsourced    int     `json:"provenance_failures"` // factual claims without a valid citation: removed by the output gate (ADR-0003 section 3.6)
-	GateAbstain  float64 `json:"gate_abstained"`      // an answer the gate shows as the abstention: no sourced sentence left
-	Citations    int     `json:"citations"`
-	Invalid      int     `json:"invalid_citations"`
-	DocsCited    int     `json:"distinct_docs_cited"`
-	PromptTok    int     `json:"prompt_tokens"`
-	CompTok      int     `json:"completion_tokens"`
-	ReasonTok    int     `json:"reasoning_tokens"`
-	LatencyMs    int64   `json:"latency_ms"`
-	FinishLength bool    `json:"finish_length"`
-	OffLabel     bool    `json:"off_label"` // MultiHop-RAG comparison or temporal label other than Yes/No (ADR-0003 section 3.3)
+	Key              string  `json:"key"` // benchmark/qid
+	Type             string  `json:"type"`
+	Parsed           float64 `json:"parsed"`
+	Correct          float64 `json:"correct"`           // the shown answer, after the output gate (ADR-0003 section 3.6)
+	CorrectGenerated float64 `json:"correct_generated"` // the generated answer, before the gate
+	F1               float64 `json:"f1"`                // MuSiQue only (ADR-0003 section 3.2)
+	HasF1            bool    `json:"has_f1"`
+	Abstained        float64 `json:"abstained"`
+	Clean            float64 `json:"citation_clean"`
+	Claims           int     `json:"claims"`
+	Unsourced        int     `json:"provenance_failures"` // factual claims without a valid citation: removed by the output gate (ADR-0003 section 3.6)
+	GateAbstain      float64 `json:"gate_abstained"`      // an answer the gate shows as the abstention: no sourced sentence left
+	Citations        int     `json:"citations"`
+	Invalid          int     `json:"invalid_citations"`
+	DocsCited        int     `json:"distinct_docs_cited"`
+	PromptTok        int     `json:"prompt_tokens"`
+	CompTok          int     `json:"completion_tokens"`
+	ReasonTok        int     `json:"reasoning_tokens"`
+	LatencyMs        int64   `json:"latency_ms"`
+	FinishLength     bool    `json:"finish_length"`
+	OffLabel         bool    `json:"off_label"` // MultiHop-RAG comparison or temporal label other than Yes/No (ADR-0003 section 3.3)
 }
 
 func scoreRecord(q *corpus.Question, r GenRecord) QScore {
@@ -45,23 +46,33 @@ func scoreRecord(q *corpus.Question, r GenRecord) QScore {
 	if g := metrics.NormMHR(q.Answers[0]); q.Bench == "mhr" && (q.Type == "comparison" || q.Type == "temporal") && g != "yes" && g != "no" {
 		s.OffLabel = true
 	}
+	// Answer metrics grade the answer the system shows, after the output gate; accuracy before
+	// the gate is kept alongside (ADR-0003 section 3.6).
+	shown, _, _ := answer.Shown(r.Output, r.Claims)
+	exact := func(a string) float64 {
+		if q.Bench == "mhr" {
+			return metrics.EM(a, q.Answers, metrics.NormMHR)
+		}
+		return metrics.EM(a, q.Answers, metrics.NormSQuAD)
+	}
+	s.Correct = exact(shown.Answer)
+	if q.Bench == "musique" {
+		s.F1, s.HasF1 = metrics.F1(shown.Answer, q.Answers), true
+	}
+	if answer.IsAbstention(shown.Answer) {
+		s.Abstained = 1
+	}
 	if !r.Output.Parsed {
 		s.GateAbstain = 1 // an unparsed reply has no sourced sentence, so it is shown as the abstention
 		return s
 	}
 	s.Parsed = 1
-	if q.Bench == "mhr" {
-		s.Correct = metrics.EM(r.Output.Answer, q.Answers, metrics.NormMHR)
-	} else {
-		s.Correct = metrics.EM(r.Output.Answer, q.Answers, metrics.NormSQuAD)
-	}
-	if q.Bench == "musique" {
-		s.F1, s.HasF1 = metrics.F1(r.Output.Answer, q.Answers), true
-	}
+	s.CorrectGenerated = exact(r.Output.Answer)
 	if answer.IsAbstention(r.Output.Answer) {
-		s.Abstained = 1
 		return s // an abstention describes the evidence: it makes no factual claims (ADR-0003 section 3.6)
 	}
+	s.GateAbstain = s.Abstained // a claiming answer shown as the abstention: no sourced sentence left
+	// Provenance and citation metrics use the generated reply (ADR-0003 section 3.6).
 	docs := map[string]bool{}
 	for _, c := range r.Claims {
 		s.Claims++
@@ -82,9 +93,6 @@ func scoreRecord(q *corpus.Question, r GenRecord) QScore {
 	s.DocsCited = len(docs)
 	if s.Claims > 0 && s.Invalid == 0 && s.Unsourced == 0 {
 		s.Clean = 1
-	}
-	if shown, _, _ := answer.Shown(r.Output, r.Claims); answer.IsAbstention(shown.Answer) {
-		s.GateAbstain = 1
 	}
 	return s
 }
@@ -218,10 +226,11 @@ func comparePaired(a, b string, sa, sb []QScore) {
 		}
 		return 0
 	}
-	var acA, acB, pfA, pfB, clA, clB []float64
+	var acA, acB, agA, agB, pfA, pfB, clA, clB []float64
 	for _, s := range sa {
 		if o, ok := idx[s.Key]; ok {
 			acA, acB = append(acA, s.Correct), append(acB, o.Correct)
+			agA, agB = append(agA, s.CorrectGenerated), append(agB, o.CorrectGenerated)
 			pfA, pfB = append(pfA, failed(s)), append(pfB, failed(o))
 			if s.Claims > 0 && o.Claims > 0 {
 				clA, clB = append(clA, s.Clean), append(clB, o.Clean)
@@ -230,19 +239,21 @@ func comparePaired(a, b string, sa, sb []QScore) {
 	}
 	fmt.Printf("\nPaired: %s minus %s on %d shared questions (95%% bootstrap CI, 10k resamples)\n", a, b, len(acA))
 	d, lo, hi := metrics.PairedBootstrap(acA, acB, 10000)
-	fmt.Printf("  answer accuracy                  %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
+	fmt.Printf("  answer accuracy (shown answer)   %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
+	d, lo, hi = metrics.PairedBootstrap(agA, agB, 10000)
+	fmt.Printf("  accuracy before the gate         %+6.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
 	d, lo, hi = metrics.PairedBootstrap(pfA, pfB, 10000)
 	fmt.Printf("  answers with a provenance failure %+5.1f pts  [%+.1f, %+.1f]\n", 100*d, 100*lo, 100*hi)
 	d, lo, hi = metrics.PairedBootstrap(clA, clB, 10000)
 	fmt.Printf("  citation-clean (%d both claiming) %+5.1f pts  [%+.1f, %+.1f]\n", len(clA), 100*d, 100*lo, 100*hi)
 }
 
-// printHeader: clean is over answers that make factual claims; unsrc is the share of factual
+// printHeader: acc grades the shown answer, acc.gen the generated one; clean is over answers that make factual claims; unsrc is the share of factual
 // claims without a valid citation (provenance failures, which the output gate removes); gated is
 // the share of answers the gate shows as the abstention (ADR-0003 section 3.6).
 func printHeader() {
-	fmt.Printf("  %-44s %4s %7s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
-		"", "n", "parsed", "acc", "f1", "abstain", "clean", "unsrc", "gated", "invalid", "in", "out", "reason", "ms")
+	fmt.Printf("  %-44s %4s %7s %7s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
+		"", "n", "parsed", "acc", "acc.gen", "f1", "abstain", "clean", "unsrc", "gated", "invalid", "in", "out", "reason", "ms")
 }
 
 func printRow(label string, ss []QScore) {
@@ -251,10 +262,11 @@ func printRow(label string, ss []QScore) {
 		return
 	}
 	var nf1 float64
-	var parsed, acc, f1, abst, clean, claiming, claims, unsourced, gated, cits, invalid, in, out, rsn, ms float64
+	var parsed, acc, accGen, f1, abst, clean, claiming, claims, unsourced, gated, cits, invalid, in, out, rsn, ms float64
 	for _, s := range ss {
 		parsed += s.Parsed
 		acc += s.Correct
+		accGen += s.CorrectGenerated
 		if s.HasF1 {
 			f1 += s.F1
 			nf1++
@@ -285,8 +297,8 @@ func printRow(label string, ss []QScore) {
 	if nf1 == n {
 		f1s = fmt.Sprintf("%6.1f%%", 100*f1/nf1)
 	}
-	fmt.Printf("  %-44s %4d %7s %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
-		label, len(ss), pct(parsed), pct(acc), f1s, pct(abst), ratio(clean, claiming), ratio(unsourced, claims), pct(gated), ratio(invalid, cits),
+	fmt.Printf("  %-44s %4d %7s %7s %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
+		label, len(ss), pct(parsed), pct(acc), pct(accGen), f1s, pct(abst), ratio(clean, claiming), ratio(unsourced, claims), pct(gated), ratio(invalid, cits),
 		in/n, out/n, rsn/n, ms/n)
 }
 

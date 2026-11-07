@@ -20,17 +20,26 @@ func TestScoreRecordProvenance(t *testing.T) {
 		r                          GenRecord
 		claims, unsourced, invalid int
 		clean, gated               float64
+		correct, correctGen        float64
 	}{
-		{"abstention makes no factual claims", rec("Insufficient information.", answer.Claim{Text: "The evidence does not answer the question."}), 0, 0, 0, 0, 0},
-		{"every claim sourced", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(true)}}, answer.Claim{Citations: []answer.Citation{cite(true), cite(true)}}), 2, 0, 0, 1, 0},
-		{"uncited conclusion", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(true)}}, answer.Claim{Text: "So both agree."}), 2, 1, 0, 0, 0},
-		{"only an invalid citation: shown as the abstention", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(false)}}), 1, 1, 1, 0, 1},
-		{"unparsed reply: shown as the abstention", GenRecord{}, 0, 0, 0, 0, 1},
+		{"abstention makes no factual claims", rec("Insufficient information.", answer.Claim{Text: "The evidence does not answer the question."}), 0, 0, 0, 0, 0, 0, 0},
+		{"every claim sourced", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(true)}}, answer.Claim{Citations: []answer.Citation{cite(true), cite(true)}}), 2, 0, 0, 1, 0, 1, 1},
+		{"uncited conclusion", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(true)}}, answer.Claim{Text: "So both agree."}), 2, 1, 0, 0, 0, 1, 1},
+		{"only an invalid citation: shown as the abstention", rec("Yes", answer.Claim{Citations: []answer.Citation{cite(false)}}), 1, 1, 1, 0, 1, 0, 1},
+		{"unparsed reply: shown as the abstention", GenRecord{}, 0, 0, 0, 0, 1, 0, 0},
+	}
+	// a gated answer that was right before the gate is wrong as shown; on a null question the
+	// shown abstention is right
+	null := &corpus.Question{ID: "n", Bench: "mhr", Type: "null", Answers: []string{"Insufficient information."}}
+	if s := scoreRecord(null, GenRecord{}); s.Correct != 1 || s.Abstained != 1 {
+		t.Errorf("unparsed reply on a null question: shown abstention should be correct: %+v", s)
 	}
 	for _, c := range cases {
 		s := scoreRecord(q, c.r)
-		if s.Claims != c.claims || s.Unsourced != c.unsourced || s.Invalid != c.invalid || s.Clean != c.clean || s.GateAbstain != c.gated {
-			t.Errorf("%s: claims %d unsourced %d invalid %d clean %v gated %v", c.name, s.Claims, s.Unsourced, s.Invalid, s.Clean, s.GateAbstain)
+		if s.Claims != c.claims || s.Unsourced != c.unsourced || s.Invalid != c.invalid || s.Clean != c.clean || s.GateAbstain != c.gated ||
+			s.Correct != c.correct || s.CorrectGenerated != c.correctGen {
+			t.Errorf("%s: claims %d unsourced %d invalid %d clean %v gated %v correct %v/%v", c.name, s.Claims, s.Unsourced,
+				s.Invalid, s.Clean, s.GateAbstain, s.Correct, s.CorrectGenerated)
 		}
 	}
 }

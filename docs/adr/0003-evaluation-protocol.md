@@ -102,12 +102,13 @@ IDs are used in configs, run directories and EVAL.md tables, so every number tra
 - **B3 is the comparison that counts.** Beating only BM25 or dense retrieval is unconvincing; hybrid retrieval with reranking is the strong standard practice. S is judged against B3.
 - **B1 and B2** show how much each retrieval family contributes, and they're the standard reference points.
 - **B0** measures contamination: Wikipedia (2021) and late-2023 news may be partly memorised. If B0 scores high, retrieval gains look small, and we need to know that.
+- **B0's prompt (amended).** The answer prompt says to use only the evidence and to abstain without it, so with no evidence it would abstain every time and measure nothing. B0 therefore uses a closed-book variant (`answer-closed-v1`): the same model, decoding settings and reply format, and the same short-answer and abstention rules, but it asks for an answer from the model's own knowledge, with no evidence and no citations. Having no sources, B0 isn't a provenance-bearing system, and the output gate doesn't apply. It's scored on its own answer, as a contamination check, not as a competitor.
 
 ### 2.2 Why the floor and ceiling rows
 
 They aren't competitors. They calibrate what the other numbers mean.
 
-- **F1 scores 53% on MultiHop-RAG** (1,354 / 2,556) without reading anything: "Yes" for comparison (60%) and temporal (46%), "Sam Bankman-Fried" for inference (33%), "Insufficient information." for null (100%). F1 uses the question-type label, which real systems don't get, so **F2** ("Yes" to everything, 31%) is reported alongside it. Without these rows, a reader can't tell that 58% is barely above guessing. Both are reported for MultiHop-RAG only; MuSiQue answers are too varied for guessing.
+- **F1 scores 53% on MultiHop-RAG** (1,354 / 2,556) without reading anything: "Yes" for comparison (60%) and temporal (46%), "Sam Bankman-Fried" for inference (33%), "Insufficient information." for null (100%). F1 uses the question-type label, which real systems don't get, so **F2** ("Yes" to everything, 31%) is reported alongside it. Without these rows, a reader can't tell that 58% is barely above guessing. Both are reported for MultiHop-RAG only; MuSiQue answers are too varied for guessing. **(Amended.)** F1's answer for each type is the most common gold answer of that type among the MultiHop-RAG questions *outside* the eval split, so no eval label is used; ties go to the alphabetically first answer. Both floors are computed by `kb report` from the dataset and the split list, with no model calls.
 - **C1 (oracle)** gives the same LLM and prompt the gold articles, trimmed to the same token budget. It splits the remaining error into retrieval loss (C1 − S) and reasoning or label error (100% − C1). That supports claims like "S closed half the gap between B3 and the ceiling", which mean more than a raw difference. It also shows when more retrieval work stops paying off.
 
 ### 2.3 Fairness controls

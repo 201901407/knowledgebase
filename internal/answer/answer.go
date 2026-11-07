@@ -43,6 +43,28 @@ Rules:
 ANSWER: ` + Abstain + `
 EXPLANATION: ` + AbstainExplanation
 
+// ClosedPromptVersion names B0's closed-book prompt: the same reply format, short-answer and
+// abstention rules, but no evidence and no citations (ADR-0003 section 2.1).
+const ClosedPromptVersion = "answer-closed-v1"
+
+const ClosedSystemPrompt = `You answer questions from your own knowledge. No evidence is provided.
+
+Reply in exactly this format and nothing else:
+ANSWER: <short answer>
+EXPLANATION: <1 to 4 sentences that justify the answer>
+
+Rules:
+1. Keep the short answer as brief as possible: a name, a number, a date, a few words, or Yes / No for a yes-or-no question.
+2. If you do not know enough to answer, reply exactly:
+ANSWER: ` + Abstain + `
+EXPLANATION: I do not know enough to answer.`
+
+// ClosedPromptHash identifies the exact closed-book prompt text in run configs.
+func ClosedPromptHash() string {
+	h := sha256.Sum256([]byte(ClosedSystemPrompt))
+	return hex.EncodeToString(h[:])[:12]
+}
+
 // PromptHash identifies the exact prompt text in run configs.
 func PromptHash() string {
 	h := sha256.Sum256([]byte(SystemPrompt))

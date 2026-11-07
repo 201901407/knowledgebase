@@ -43,3 +43,29 @@ func TestScoreRecordProvenance(t *testing.T) {
 		}
 	}
 }
+
+func TestScoreClosed(t *testing.T) {
+	q := &corpus.Question{ID: "q", Bench: "mhr", Type: "comparison", Answers: []string{"Yes"}}
+	null := &corpus.Question{ID: "n", Bench: "mhr", Type: "null", Answers: []string{"Insufficient information."}}
+	out := func(a string) GenRecord {
+		return GenRecord{Output: answer.Output{Parsed: true, Answer: a, Explanation: "From memory, uncited."}}
+	}
+	cases := []struct {
+		name               string
+		q                  *corpus.Question
+		r                  GenRecord
+		correct, abstained float64
+	}{
+		{"uncited answer is graded as given: no gate", q, out("Yes"), 1, 0},
+		{"wrong answer", q, out("No"), 0, 0},
+		{"abstention on an answerable question", q, out("Insufficient information."), 0, 1},
+		{"abstention on a null question", null, out("Insufficient information."), 1, 1},
+		{"unparsed reply: shown as the abstention", q, GenRecord{}, 0, 1},
+	}
+	for _, c := range cases {
+		s := scoreClosed(c.q, c.r)
+		if s.Correct != c.correct || s.Abstained != c.abstained || s.Claims != 0 || s.Unsourced != 0 || s.GateAbstain != 0 {
+			t.Errorf("%s: %+v", c.name, s)
+		}
+	}
+}

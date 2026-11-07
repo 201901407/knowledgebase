@@ -8,12 +8,15 @@ Context format: `context-v2: each document's header shown and counted once, its 
 
 | Row | Run |
 |---|---|
+| B1 context | `runs/mhr/B1-29d74bba18e5` |
+| B2 context | `runs/mhr/B2-78b7656b5a98` |
 | B3 context | `runs/mhr/B3-9e20b15063b2` |
 | S context | `runs/mhr/S-7323803404bc` |
 | S-anchor-check context | `runs/mhr/S-anchor-check-4bfe0f0f65ef` |
 | S-original-question context | `runs/mhr/S-original-question-972bff8b108f` |
 | S-per-need-scoring context | `runs/mhr/S-per-need-scoring-b0d37d0c0eab` |
 | S-round-robin context | `runs/mhr/S-round-robin-ab8ec326f07e` |
+| B0 answers | `runs/mhr/B0-02b627eaa2ea` |
 | B3 answers | `runs/mhr/B3-ca633b572a79` |
 | C1 answers | `runs/mhr/C1-318145f185f1` |
 | S answers | `runs/mhr/S-cde1cdbebe4b` |
@@ -33,6 +36,8 @@ Context format: `context-v2: each document's header shown and counted once, its 
 
 | System | n | All-evidence coverage | Evidence recall | Hits@10 | MRR@10 | Evidence tokens | Chunks | Documents |
 |---|---|---|---|---|---|---|---|---|
+| B1 | 265 | 37.7% | 63.7% | 53.3% | 0.610 | 2027 | 18.9 | 7.0 |
+| B2 | 265 | 24.9% | 49.9% | 38.0% | 0.376 | 2028 | 19.5 | 6.9 |
 | B3 | 265 | 40.4% | 68.1% | 55.6% | 0.668 | 2027 | 19.2 | 5.7 |
 | S | 265 | 55.1% | 77.7% | 70.6% | 0.671 | 2029 | 19.1 | 6.9 |
 | S-anchor-check | 265 | 55.8% | 78.2% | 71.2% | 0.671 | 2028 | 19.0 | 6.5 |
@@ -70,6 +75,20 @@ Accuracy by question type, and without the comparison and temporal questions lab
 | label not Yes/No (n=11) | 18.2% | 18.2% | 27.3% |
 | all but those (n=289) | 69.9% | 77.2% | 77.2% |
 
+Reference rows, which calibrate the numbers above and aren't competitors (ADR-0003 sections 2.1–2.2). F1 answers the most common answer of each question type among the questions outside this split; F2 always answers "Yes"; B0 is the same model answering from its own knowledge, with no evidence. All three are graded on their answers as given.
+
+| Rows | F1 | F2 | B0 |
+|---|---|---|---|
+| all questions (n=300) | 54.7% | 32.0% | 56.3% |
+| comparison (n=101) | 64.4% | 64.4% | 63.4% |
+| inference (n=96) | 34.4% | 0.0% | 68.8% |
+| null (n=35) | 100.0% | 0.0% | 8.6% |
+| temporal (n=68) | 45.6% | 45.6% | 52.9% |
+
+B0 abstains on 5.7% of answerable questions.
+
+F1's answer per type: comparison "yes", inference "sam bankmanfried", null "insufficient information", temporal "yes".
+
 ## 3. Pre-declared comparisons (ADR-0003 section 4)
 
 S − B3:
@@ -100,6 +119,9 @@ S − each ablation (S−x removes one part, ADR-0008 section 7):
 
 | Comparison | Difference |
 |---|---|
+| B3 − B1, all-evidence coverage | +2.6 [-1.5, +7.2] (n=265) |
+| B3 − B2, all-evidence coverage | +15.5 [+10.6, +20.8] (n=265) |
+| S − B0, accuracy | +18.7 [+11.7, +25.7] (n=300) |
 | C1 − S, accuracy on answerable questions | +3.0 [-2.6, +8.7] (n=265) |
 | C1 − B3, accuracy on answerable questions | +10.6 [+5.3, +15.8] (n=265) |
 | S − B3, accuracy before the gate | +7.3 [+2.7, +12.3] (n=300) |

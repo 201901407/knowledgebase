@@ -24,8 +24,11 @@ From the raw MultiHop-RAG files and each run's raw records, for the runs a run l
       are in the context
     - citation recall and precision recounted within scope; each repeat pair's settings differ
       only in the prompt version, and their agreement is recounted
+  floors and B0 (ADR-0003 sections 2.1-2.2)
+    - F1 (most common answer per type outside the split) and F2 ("Yes") recomputed; B0 graded
+      on its answer as given, without the output gate
   results/<benchmark>.md
-    - its coverage, accuracy, McNemar and judge numbers equal the independent ones
+    - its coverage, accuracy, McNemar, judge, floor and B0 numbers equal the independent ones
 Usage: audit_runs.py results/<benchmark>_runs.json [data/raw]
 """
 import hashlib, json, math, os, re, sys, unicodedata
@@ -98,6 +101,11 @@ def check_record(qid, r, cfg, base):
         if [c["chunk"] for c in sorted(cs, key=lambda c: (-c["rrf"], c["chunk"]))] != [c["chunk"] for c in cs]: bad(f"{qid}: fused order")
         if any("rerank" not in c for c in cs[:depth]) or any("rerank" in c for c in cs[depth:]): bad(f"{qid}: not the fused top {depth} reranked")
         return [c["chunk"] for c in sorted(cs[:depth], key=lambda c: (-c["rerank"], c["chunk"]))]
+    if sysname in ("B1", "B2"):
+        k = "bm25_rank" if sysname == "B1" else "dense_rank"
+        cs = r["candidates"]
+        if any(k not in c for c in cs) or [c["chunk"] for c in sorted(cs, key=lambda c: c[k])] != ranked: bad(f"{qid}: {sysname} ranked list not in {k} order")
+        return
     if sysname == "B3":
         if fused_ok(r["candidates"], cfg["rerank_depth"]) != ranked: bad(f"{qid}: ranked list not by reranker score")
         return
@@ -171,9 +179,12 @@ def audit_answers(sysname, d, retrieve_dir, prompt):
     for qid, g in recs.items():
         q = QS[qid]; gold = norm(q["answer"])
         a, expl = parse(g["raw"])
-        handles = {h["h"] for h in g["context"]["handles"]}
+        handles = {h["h"] for h in g["context"]["handles"] or []}
         cited = {h.strip() for grp in re.findall(r"\[(S\d+(?:\s*,\s*S\d+)*)\]", expl) for h in grp.split(",")}
-        shown = a if a is not None and (a == ABST or cited & handles) else ABST
+        if prompt == "answer-closed-v1":  # B0: no sources, so no gate (ADR-0003 section 2.1)
+            shown = a if a is not None else ABST
+        else:
+            shown = a if a is not None and (a == ABST or cited & handles) else ABST
         per_q[qid] = dict(correct=shown == gold, generated=a == gold, abstained=shown == ABST, null=q["question_type"] == "null_query")
         if sysname == "C1" and not all(covered(sp, g["context"]["handles"]) for sp in GOLD[qid]): bad(f"{d} {qid}: C1 context misses a gold fact")
         k = kb[qid]
@@ -184,7 +195,7 @@ def audit_answers(sysname, d, retrieve_dir, prompt):
     print(f"answers {sysname:20s} {os.path.basename(d)}: {n} replies; accuracy {acc}/{n} = {100*acc/n:.1f}%, before the gate {gen}/{n} = {100*gen/n:.1f}%")
 
 for sysname, d in sorted(RL["answers"].items()):
-    audit_answers(sysname, d, RL["context"].get(sysname), "answer-v2")
+    audit_answers(sysname, d, RL["context"].get(sysname), "answer-closed-v1" if sysname == "B0" else "answer-v2")
 for sysname, d in sorted(RL["history"]["answers"].items()):
     audit_answers(sysname, d, RL["history"]["context"].get(sysname), "answer-v1")
 
@@ -222,7 +233,7 @@ def shown_of(gdir, split_order=None):
     out = set()
     for qid, g in G.items():
         a, expl = parse(g["raw"])
-        handles = {h["h"] for h in g["context"]["handles"]}
+        handles = {h["h"] for h in g["context"]["handles"] or []}
         cited = {h.strip() for grp in re.findall(HG, expl) for h in grp.split(",")}
         if a is not None and a != ABST and cited & handles: out.add(qid)
     return out
@@ -266,6 +277,7 @@ for sysname, d in RL["context"].items():
     v = coverage[d]; r = row("## 1. Context", sysname)
     if r is None or r[0] != len(v) or abs(r[1] - round(100 * sum(v.values()) / len(v), 1)) > 1e-9: bad(f"results: {sysname} coverage row {r}")
 for sysname, d in RL["answers"].items():
+    if sysname == "B0": continue  # a reference row, checked below
     v = answers[d]; r = row("## 2. Answers", sysname); nn = len(v)
     want = (nn, round(100 * sum(x["correct"] for x in v.values()) / nn, 1), round(100 * sum(x["generated"] for x in v.values()) / nn, 1))
     if r is None or r[0] != want[0] or abs(r[1] - want[1]) > 1e-9 or abs(r[2] - want[2]) > 1e-9: bad(f"results: {sysname} answers row {r}, independent {want}")
@@ -282,5 +294,21 @@ if RL.get("judge_repeats"):
 if K:
     m = re.search(r"Scope: the first (\d+) of the (\d+) questions", report)
     if not m or (int(m.group(1)), int(m.group(2))) != (K, len(order)): bad("results: judge scope line")
+# floors and B0: the "all questions" reference row
+split_ids = [l.strip() for l in open(os.path.join(os.path.dirname(raw.rstrip("/")) or ".", "splits", "mhr_" + RL["split"] + ".txt")) if l.strip()]
+inside = set(split_ids)
+counts = {}
+for qid, q in QS.items():
+    if qid not in inside: counts.setdefault(q["question_type"], {}).setdefault(norm(q["answer"]), 0); counts[q["question_type"]][norm(q["answer"])] += 1
+f1_ans = {t: sorted(c, key=lambda a: (-c[a], a))[0] for t, c in counts.items()}
+f1 = sum(norm(QS[q]["answer"]) == f1_ans[QS[q]["question_type"]] for q in split_ids)
+f2 = sum(norm(QS[q]["answer"]) == "yes" for q in split_ids)
+print(f"floors: F1 {f1}/{len(split_ids)} = {100*f1/len(split_ids):.1f}%, F2 {f2}/{len(split_ids)} = {100*f2/len(split_ids):.1f}%")
+m = re.search(r"^\| all questions \(n=(\d+)\) \| ([0-9.]+)% \| ([0-9.]+)% \| ([0-9.]+%|–) \|$", report, re.M)
+if not m or abs(float(m.group(2)) - pc(f1, len(split_ids))) > 1e-9 or abs(float(m.group(3)) - pc(f2, len(split_ids))) > 1e-9: bad("results: floor row")
+if "B0" in RL["answers"]:
+    v = answers[RL["answers"]["B0"]]
+    if not m or m.group(4) == "–" or abs(float(m.group(4)[:-1]) - pc(sum(x["correct"] for x in v.values()), len(v))) > 1e-9: bad("results: B0 row")
+    print(f"B0: accuracy {sum(x['correct'] for x in v.values())}/{len(v)}")
 print("problems:", problems)
 sys.exit(1 if problems else 0)

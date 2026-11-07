@@ -2,17 +2,20 @@
   "benchmark": "mhr",
   "split": "eval",
   "context": {
+    "B1": "runs/mhr/B1-29d74bba18e5",
+    "B2": "runs/mhr/B2-78b7656b5a98",
     "B3": "runs/mhr/B3-9e20b15063b2",
     "S": "runs/mhr/S-7323803404bc",
-    "S-per-need-scoring": "runs/mhr/S-per-need-scoring-b0d37d0c0eab",
-    "S-round-robin": "runs/mhr/S-round-robin-ab8ec326f07e",
+    "S-anchor-check": "runs/mhr/S-anchor-check-4bfe0f0f65ef",
     "S-original-question": "runs/mhr/S-original-question-972bff8b108f",
-    "S-anchor-check": "runs/mhr/S-anchor-check-4bfe0f0f65ef"
+    "S-per-need-scoring": "runs/mhr/S-per-need-scoring-b0d37d0c0eab",
+    "S-round-robin": "runs/mhr/S-round-robin-ab8ec326f07e"
   },
   "answers": {
+    "B0": "runs/mhr/B0-02b627eaa2ea",
     "B3": "runs/mhr/B3-ca633b572a79",
-    "S": "runs/mhr/S-cde1cdbebe4b",
     "C1": "runs/mhr/C1-318145f185f1",
+    "S": "runs/mhr/S-cde1cdbebe4b",
     "S-per-need-scoring": "runs/mhr/S-per-need-scoring-ded52a3a2d6f"
   },
   "judge": {

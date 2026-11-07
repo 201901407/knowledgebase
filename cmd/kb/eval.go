@@ -98,10 +98,14 @@ func runEval(args []string) error {
 		rdir, ix, err = runSEval(sParams{bench: *bench, split: *splitName, model: *model, baseURL: *baseURL, keyEnv: *keyEnv,
 			effort: *effort, chunk: *chunk, budget: *budget, limit: *limit, depth: *rerankDepth, maxTok: *maxTok, ablation: *ablation,
 			dataDir: *dataDir, splitsDir: *splitsDir, runsDir: *runsDir, inf: inf})
+	case *system == "B0": // closed book: no retrieval (ADR-0003 section 2.1)
 	case isRetrieval(*system):
 		rdir, ix, err = runRetrieveEval(*system, *bench, *splitName, *chunk, *budget, *limit, *rerankDepth, *dataDir, *splitsDir, *runsDir, inf)
 	case *system != "C1":
 		return fmt.Errorf("system %s is not implemented yet", *system)
+	}
+	if *gen && *system == "B0" {
+		return errors.New("B0 generates without -generate")
 	}
 	if err != nil || (rdir != "" && !*gen) {
 		return err
@@ -122,7 +126,16 @@ func runEval(args []string) error {
 		Tokenizer: textproc.Tokenizer, ChunkTarget: *chunk, EvidenceBudget: *budget,
 	}
 	var items []genItem
-	if rdir == "" { // C1: the gold passages; defined on answerable questions only
+	if *system == "B0" { // every question, no evidence
+		cfg.PromptVersion, cfg.PromptSHA, cfg.ChunkTarget, cfg.EvidenceBudget = answer.ClosedPromptVersion, answer.ClosedPromptHash(), 0, 0
+		for _, id := range ids {
+			q := set.Question(id)
+			if q == nil {
+				return fmt.Errorf("split id %s not in dataset", id)
+			}
+			items = append(items, genItem{q: q})
+		}
+	} else if rdir == "" { // C1: the gold passages; defined on answerable questions only
 		ch := systems.NewChunker(*chunk)
 		for _, id := range ids {
 			q := set.Question(id)
@@ -145,13 +158,22 @@ func runEval(args []string) error {
 			return errors.New("no question to answer in split")
 		}
 		it := items[0]
-		user := answer.UserMessage(it.c, it.q.Text)
+		sys, user := prompts(cfg, it)
 		fmt.Printf("=== %s (%s), gold answer %q\n--- system (%d tokens)\n%s\n--- user (%d tokens; evidence %d, truncated %v)\n%s\n",
-			it.q.ID, it.q.Type, gold(it.q), textproc.Count(answer.SystemPrompt), answer.SystemPrompt,
+			it.q.ID, it.q.Type, gold(it.q), textproc.Count(sys), sys,
 			textproc.Count(user), it.c.EvidenceTokens, it.c.Truncated, user)
 		return nil
 	}
 	return generateStage(cfg, *keyEnv, *runsDir, items, *limit)
+}
+
+// prompts returns the system and user messages for one question: the closed-book prompt for
+// B0, the evidence prompt for every other system.
+func prompts(cfg RunConfig, it genItem) (system, user string) {
+	if cfg.PromptVersion == answer.ClosedPromptVersion {
+		return answer.ClosedSystemPrompt, "Question: " + it.q.Text
+	}
+	return answer.SystemPrompt, answer.UserMessage(it.c, it.q.Text)
 }
 
 // genItem is one question and the context it is answered from.
@@ -242,12 +264,13 @@ func generateStage(cfg RunConfig, keyEnv, runsDir string, items []genItem, limit
 	defer stop()
 
 	for i, it := range todo {
+		sys, user := prompts(cfg, it)
 		resp, err := client.Chat(ctx, llm.Request{
 			Model: cfg.Model, Temperature: cfg.Temperature, Seed: cfg.Seed,
 			MaxCompletionTokens: cfg.MaxCompletionTokens, ReasoningEffort: cfg.ReasoningEffort,
 			Messages: []llm.Message{
-				{Role: "system", Content: answer.SystemPrompt},
-				{Role: "user", Content: answer.UserMessage(it.c, it.q.Text)},
+				{Role: "system", Content: sys},
+				{Role: "user", Content: user},
 			},
 		})
 		if err != nil {

@@ -97,6 +97,24 @@ func scoreRecord(q *corpus.Question, r GenRecord) QScore {
 	return s
 }
 
+// scoreClosed scores a closed-book (B0) reply on its own answer: it has no sources, so the
+// output gate doesn't apply and it makes no cited claims (ADR-0003 section 2.1). An unparsed
+// reply is shown as the abstention, as for every system.
+func scoreClosed(q *corpus.Question, r GenRecord) QScore {
+	s := scoreRecord(q, GenRecord{QID: r.QID, Output: r.Output, Raw: r.Raw, Usage: r.Usage})
+	s.GateAbstain = 0
+	if r.Output.Parsed {
+		s.Correct, s.Abstained = s.CorrectGenerated, 0
+		if answer.IsAbstention(r.Output.Answer) {
+			s.Abstained = 1
+		}
+		if s.HasF1 {
+			s.F1 = metrics.F1(r.Output.Answer, q.Answers)
+		}
+	}
+	return s
+}
+
 // scoreGenRun rebuilds a generate run's per-question scores from its raw replies (ADR-0004:
 // parsing rules may change; raw outputs don't) and writes them to scores.jsonl.
 func scoreGenRun(dir, dataDir string, sets map[string]*corpus.Set) (RunConfig, []QScore, error) {
@@ -125,6 +143,10 @@ func scoreGenRun(dir, dataDir string, sets map[string]*corpus.Set) (RunConfig, [
 			return fmt.Errorf("%s: unknown qid %s", dir, r.QID)
 		}
 		r.Output = answer.Parse(r.Raw)
+		if cfg.PromptVersion == answer.ClosedPromptVersion {
+			scores = append(scores, scoreClosed(q, r))
+			return nil
+		}
 		r.Claims = answer.Claims(r.Output.Explanation, r.Context)
 		scores = append(scores, scoreRecord(q, r))
 		return nil

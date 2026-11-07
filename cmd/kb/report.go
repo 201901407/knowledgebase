@@ -101,8 +101,24 @@ func runReport(args []string) error {
 			jd.repeat[i] += a[i]
 		}
 	}
+	var fl floorRows
+	if rl.Bench == "mhr" {
+		ids, _, err := readSplit(*splitsDir, rl.Bench, rl.Split)
+		if err != nil {
+			return err
+		}
+		k := rl.Bench + "/" + rl.Split
+		if sets[k] == nil {
+			if sets[k], err = loadSet(*dataDir, rl.Bench, rl.Split); err != nil {
+				return err
+			}
+		}
+		if fl, err = floors(sets[k], ids); err != nil {
+			return err
+		}
+	}
 	var w strings.Builder
-	writeReport(&w, rl, ctx, ctxV1, ans, ansV1, jd)
+	writeReport(&w, rl, ctx, ctxV1, ans, ansV1, jd, fl)
 	out := filepath.Join(filepath.Dir(fs.Arg(0)), rl.Bench+".md")
 	if err := os.WriteFile(out, []byte(w.String()), 0o644); err != nil {
 		return err
@@ -141,14 +157,18 @@ func loadAnswerRuns(rl ReportRuns, runs map[string]string, prompt string, retrie
 		if err != nil {
 			return nil, err
 		}
-		want := ""
-		if sys != "C1" {
+		want, wantPrompt, wantSHA := "", prompt, answer.PromptHash()
+		switch sys {
+		case "B0": // closed book (ADR-0003 section 2.1)
+			wantPrompt, wantSHA = answer.ClosedPromptVersion, answer.ClosedPromptHash()
+		case "C1":
+		default:
 			want = filepath.Base(retrieve[sys])
 		}
-		if cfg.Bench != rl.Bench || cfg.Split != rl.Split || cfg.System != sys || cfg.PromptVersion != prompt ||
-			(prompt == answer.PromptVersion && cfg.PromptSHA != answer.PromptHash()) || cfg.Retrieve != want {
+		if cfg.Bench != rl.Bench || cfg.Split != rl.Split || cfg.System != sys || cfg.PromptVersion != wantPrompt ||
+			(wantPrompt != "answer-v1" && cfg.PromptSHA != wantSHA) || cfg.Retrieve != want {
 			return nil, fmt.Errorf("%s: config is %s %s %s %s (retrieve %q), but the run list wants %s %s %s %s (retrieve %q)",
-				runs[sys], cfg.Bench, cfg.Split, cfg.System, cfg.PromptVersion, cfg.Retrieve, rl.Bench, rl.Split, sys, prompt, want)
+				runs[sys], cfg.Bench, cfg.Split, cfg.System, cfg.PromptVersion, cfg.Retrieve, rl.Bench, rl.Split, sys, wantPrompt, want)
 		}
 		out[sys] = ss
 	}
@@ -230,7 +250,59 @@ type judged struct {
 	repeat           [5]int
 }
 
-func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CScore, ans, ansV1 map[string][]QScore, jd judged) {
+// floorRows holds F1 and F2 scored on the split (ADR-0003 section 2.2), and F1's answer per type.
+type floorRows struct {
+	f1, f2  []QScore
+	answers map[string]string
+}
+
+// floors scores F1, the most common gold answer per question type among the benchmark's
+// questions outside the split (ties: alphabetically first), and F2, always "Yes". Both are
+// graded as given, like a closed-book answer.
+func floors(set *corpus.Set, ids []string) (floorRows, error) {
+	in := map[string]bool{}
+	for _, id := range ids {
+		in[id] = true
+	}
+	counts := map[string]map[string]int{}
+	for _, q := range set.Questions {
+		if in[q.ID] {
+			continue
+		}
+		if counts[q.Type] == nil {
+			counts[q.Type] = map[string]int{}
+		}
+		counts[q.Type][metrics.NormMHR(q.Answers[0])]++
+	}
+	fl := floorRows{answers: map[string]string{}}
+	for t, c := range counts {
+		best := ""
+		for _, a := range sortedKeys(c) {
+			if best == "" || c[a] > c[best] {
+				best = a
+			}
+		}
+		fl.answers[t] = best
+	}
+	graded := func(q *corpus.Question, a string) QScore {
+		return scoreClosed(q, GenRecord{QID: q.ID, Output: answer.Output{Parsed: true, Answer: a}})
+	}
+	for _, id := range ids {
+		q := set.Question(id)
+		if q == nil {
+			return fl, fmt.Errorf("split id %s not in dataset", id)
+		}
+		a, ok := fl.answers[q.Type]
+		if !ok {
+			return fl, fmt.Errorf("no question of type %s outside the split", q.Type)
+		}
+		fl.f1 = append(fl.f1, graded(q, a))
+		fl.f2 = append(fl.f2, graded(q, "Yes"))
+	}
+	return fl, nil
+}
+
+func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CScore, ans, ansV1 map[string][]QScore, jd judged, fl floorRows) {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f+"\n", a...) }
 	p("# %s %s results", rl.Bench, rl.Split)
 	p("")
@@ -305,6 +377,9 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	p("| System | n | Accuracy | Before the gate | Null correctly declined | Wrong abstain (answerable) | Citation-clean | Sentences removed by the gate | Shown as abstention | Cites 2+ documents |")
 	p("|---|---|---|---|---|---|---|---|---|---|")
 	for _, sys := range sortedKeys(ans) {
+		if sys == "B0" { // a reference row, below
+			continue
+		}
 		ss := ans[sys]
 		acc, n := mean(ss, allQ, accOf)
 		gen, _ := mean(ss, allQ, genOf)
@@ -359,6 +434,44 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	row("label not Yes/No", func(s QScore) bool { return s.OffLabel })
 	row("all but those", func(s QScore) bool { return !s.OffLabel })
 
+	if fl.f1 != nil || ans["B0"] != nil {
+		p("")
+		p("Reference rows, which calibrate the numbers above and aren't competitors (ADR-0003 sections 2.1–2.2). F1 answers the most common answer of each question type among the questions outside this split; F2 always answers \"Yes\"; B0 is the same model answering from its own knowledge, with no evidence. All three are graded on their answers as given.")
+		p("")
+		p("| Rows | F1 | F2 | B0 |")
+		p("|---|---|---|---|")
+		ref := func(label string, keep func(QScore) bool) {
+			var cells []string
+			n := 0
+			for _, ss := range [][]QScore{fl.f1, fl.f2, ans["B0"]} {
+				v, k := mean(ss, keep, accOf)
+				if k == 0 {
+					cells = append(cells, "–")
+					continue
+				}
+				cells, n = append(cells, pct(v)), k
+			}
+			p("| %s (n=%d) | %s |", label, n, strings.Join(cells, " | "))
+		}
+		ref("all questions", allQ)
+		for _, t := range sortedKeys(qtypes) {
+			ref(t, ofType(t))
+		}
+		if b0 := ans["B0"]; b0 != nil {
+			wa, _ := mean(b0, answerable, abstOf)
+			p("")
+			p("B0 abstains on %s of answerable questions.", pct(wa))
+		}
+		if fl.answers != nil {
+			var parts []string
+			for _, t := range sortedKeys(fl.answers) {
+				parts = append(parts, fmt.Sprintf("%s %q", t, fl.answers[t]))
+			}
+			p("")
+			p("F1's answer per type: %s.", strings.Join(parts, ", "))
+		}
+	}
+
 	// 3. Pre-declared tests
 	p("")
 	p("## 3. Pre-declared comparisons (ADR-0003 section 4)")
@@ -407,6 +520,14 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	p("")
 	p("| Comparison | Difference |")
 	p("|---|---|")
+	for _, b := range []string{"B1", "B2"} {
+		if ctx[b] != nil {
+			p("| B3 − %s, all-evidence coverage | %s |", b, diff(paired(ctx["B3"], ctx[b], cKey, allC, aeOf)))
+		}
+	}
+	if ans["B0"] != nil {
+		p("| S − B0, accuracy | %s |", diff(paired(ans["S"], ans["B0"], qKey, allQ, accOf)))
+	}
 	p("| C1 − S, accuracy on answerable questions | %s |", diff(paired(ans["C1"], ans["S"], qKey, answerable, accOf)))
 	p("| C1 − B3, accuracy on answerable questions | %s |", diff(paired(ans["C1"], ans["B3"], qKey, answerable, accOf)))
 	p("| S − B3, accuracy before the gate | %s |", diff(paired(ans["S"], ans["B3"], qKey, allQ, genOf)))

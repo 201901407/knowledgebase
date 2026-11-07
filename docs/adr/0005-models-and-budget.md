@@ -127,7 +127,7 @@ These details weren't fixed by earlier ADRs; they are fixed here and apply to ev
 
 - **Offsets** on disk are Unicode code points (what Python's `text[start:end]` uses), end exclusive. This is ADR-0002's "character offsets" made precise.
 - **Chunk bounds:** the maximum chunk size equals the target and there is no minimum. This resolves ADR-0002's open question on min/max bounds. Exception: a single sentence over the target stays whole ([ADR-0006](0006-retrieval-models-and-runtime.md#7-oversized-sentences-stay-whole)).
-- **Budget accounting:** the evidence budget counts each chunk's header and text. Formatting (the `Source:` label and `[S#]` handles) isn't counted; it is the same for every system.
+- **Budget accounting:** the evidence budget counts each chunk's text, plus each document's header once ([ADR-0007 section 4](0007-baselines-and-context-assembly.md#header-once-per-document-amended-context-format-v2); v1 counted the header with every chunk). Formatting (the `Source:` label and `[S#]` handles) isn't counted; it is the same for every system.
 - **MuSiQue tuning documents** are pooled from the train file by ADR-0002's rule (unique paragraphs per title, in order of first appearance). Used only by the generator-selection experiment ([ADR-0006](0006-retrieval-models-and-runtime.md#6-tuning-scope-multihop-rag-only)).
 - **Question ids:** MultiHop-RAG has no ids, so each query's id is `mhr-q-` plus 10 hex characters of SHA-256 of its text (all 2,556 query texts are unique). MuSiQue keeps its own ids.
 - **Splits** (`kb split`, id lists in `data/splits/`):

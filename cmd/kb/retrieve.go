@@ -117,8 +117,9 @@ type RetrieveConfig struct {
 	RRFK             int               `json:"rrf_k,omitempty"`        // B3 only
 	RerankDepth      int               `json:"rerank_depth,omitempty"` // B3 only
 	Assembly         string            `json:"assembly"`
-	Plan             string            `json:"plan,omitempty"`       // S only: its split stage directory
-	PlanRules        string            `json:"plan_rules,omitempty"` // S only: systems.PlanRulesVersion
+	ContextFormat    string            `json:"context_format,omitempty"` // answer.ContextFormat; absent in v1 runs
+	Plan             string            `json:"plan,omitempty"`           // S only: its split stage directory
+	PlanRules        string            `json:"plan_rules,omitempty"`     // S only: systems.PlanRulesVersion
 }
 
 // RetrieveRecord is one line of retrieve.jsonl.
@@ -163,7 +164,7 @@ func runRetrieveEval(system, bench, splitName string, chunk, budget, limit, rera
 		Dense:           "exact knn_score cosinesimil over every chunk vector",
 		FirstStageDepth: systems.FirstStageDepth, Fusion: "reciprocal rank fusion in Go",
 		RRFK: systems.RRFK, RerankDepth: rerankDepth,
-		Assembly: "final rank order; skip chunks that don't fit; continue",
+		Assembly: "final rank order; skip chunks that don't fit; continue", ContextFormat: answer.ContextFormat,
 	}
 	if system != "B3" { // the hash covers only what can change this system's result (ADR-0004 section 4)
 		cfg.Reranker, cfg.Fusion, cfg.RRFK, cfg.RerankDepth = "", "", 0, 0
@@ -411,7 +412,7 @@ func scoreRetrieveRun(dir, dataDir string) (RetrieveConfig, []CScore, int, error
 }
 
 func printContextHeader() {
-	fmt.Printf("  %-30s %4s %8s %7s %7s %7s %7s %6s %5s %8s\n", "", "n", "all-evid", "recall", "hits10", "mrr10", "ev.tok", "chunks", "docs", "rr.trunc")
+	fmt.Printf("  %-44s %4s %8s %7s %7s %7s %7s %6s %5s %8s\n", "", "n", "all-evid", "recall", "hits10", "mrr10", "ev.tok", "chunks", "docs", "rr.trunc")
 }
 
 func printContextRow(label string, ss []CScore) {
@@ -435,7 +436,7 @@ func printContextRow(label string, ss []CScore) {
 	if rr > 0 {
 		trunc = fmt.Sprintf("%6.2f%%", 100*tr/rr)
 	}
-	fmt.Printf("  %-30s %4d %7.1f%% %6.1f%% %6.1f%% %7.3f %7.0f %6.1f %5.1f %8s\n", label, len(ss),
+	fmt.Printf("  %-44s %4d %7.1f%% %6.1f%% %6.1f%% %7.3f %7.0f %6.1f %5.1f %8s\n", label, len(ss),
 		100*ae/n, 100*rc/n, 100*h/n, m/n, tok/n, ch/n, dc/n, trunc)
 }
 
@@ -457,6 +458,15 @@ func writeJSONL(path string, v any) error {
 	return nil
 }
 
+// ctxVersion is the short context-format name for labels, e.g. "ctx-v2"; runs from before the
+// format was recorded are "ctx-v1".
+func ctxVersion(format string) string {
+	if format == "" {
+		return "ctx-v1"
+	}
+	return "ctx-" + strings.TrimPrefix(format[:strings.Index(format+":", ":")], "context-")
+}
+
 func scoreRetrieveRuns(dirs []string, dataDir string) error {
 	fmt.Println("Context metrics (answerable questions; ADR-0007 section 5)")
 	printContextHeader()
@@ -468,7 +478,7 @@ func scoreRetrieveRuns(dirs []string, dataDir string) error {
 		if err := writeJSONL(filepath.Join(dir, "scores.jsonl"), ss); err != nil {
 			return err
 		}
-		label := fmt.Sprintf("%s %s chunk=%d", cfg.System, cfg.Bench, cfg.ChunkTarget)
+		label := fmt.Sprintf("%s %s %s chunk=%d", cfg.System, cfg.Bench, ctxVersion(cfg.ContextFormat), cfg.ChunkTarget)
 		if strings.HasPrefix(cfg.System, "S") {
 			label += fmt.Sprintf(" d=%d", cfg.RerankDepth)
 		}

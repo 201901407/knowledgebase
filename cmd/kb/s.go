@@ -141,7 +141,7 @@ func runSEval(p sParams) (string, *kbindex.Index, error) {
 		FirstStageDepth: systems.FirstStageDepth, Fusion: "reciprocal rank fusion in Go",
 		RRFK: systems.RRFK, RerankDepth: p.depth,
 		Assembly: "round-robin over per-query reranked lists (needs, rule need, original last); skip repeats and chunks that don't fit; continue",
-		Plan:     filepath.Base(planDir), PlanRules: systems.PlanRulesVersion,
+		Plan:     filepath.Base(planDir), PlanRules: systems.PlanRulesVersion, ContextFormat: answer.ContextFormat,
 	}
 	var base map[string]SRecord
 	if systems.Reassembled(p.ablation) {

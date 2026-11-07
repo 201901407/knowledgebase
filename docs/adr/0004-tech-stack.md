@@ -66,7 +66,7 @@
   - **A stage with its own settings gets its own directory**, keyed by those settings plus the name of the directory it reads. S's split replies are in `plan-<hash>/plan.jsonl`, and S's retrieve config names that directory. B3's and S's answers are in `<system>-<hash>/generate.jsonl`, whose config holds the generator settings plus the retrieve directory's name. Changing the generator never reruns retrieval, and a new retrieval gives a new answer directory.
   - The answer stage rebuilds each context from the recorded ranked list and stops if the result differs from the recorded context. The generator therefore reads exactly the context that the context metrics scored.
   - A crash can leave at most one half-written last line. It is ignored on load, and that question is rerun.
-  - Only successful results are written. Rate-limit errors and timeouts are retried with backoff and never recorded as answers.
+  - Only successful results are written. Rate-limit errors and timeouts are retried with backoff and never recorded as answers. So are server errors, and the provider's own failures to parse the model's output (Groq returns these as a 400 with code `output_parse_failed`, and a retry of the same request succeeds). The number of retries is bounded, and the run stops once it is reached.
 - **When to revisit:** continuous, multi-step ingestion from live sources (fetch, parse, chunk, embed, index, each retried on its own) is a durable workflow problem, and Temporal fits it.
 
 ### 5. No cache layer

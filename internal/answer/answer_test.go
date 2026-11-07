@@ -1,6 +1,11 @@
 package answer
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"kb/internal/textproc"
+)
 
 func TestParse(t *testing.T) {
 	o := Parse("ANSWER: Yes\nEXPLANATION: It rose in 2023 [S1].")
@@ -41,5 +46,50 @@ func TestLocOfCountsCodePoints(t *testing.T) {
 	}
 	if l.Start == b {
 		t.Error("expected code-point offset to differ from byte offset for non-ASCII text")
+	}
+}
+
+// chunkOf makes a one-sentence chunk over text[start:end] for Build tests.
+func chunkOf(doc string, ord, start, end, tokens int) textproc.Chunk {
+	return textproc.Chunk{DocID: doc, Ord: ord, Start: start, End: end, Tokens: tokens,
+		Sentences: []textproc.Range{{Start: start, End: end}}}
+}
+
+func TestBuildHeaderOncePerDocument(t *testing.T) {
+	a, b := "Alpha one. Alpha two.", "Beta one."
+	ha, hb := "A · src · 2023-01-01", "B · src · 2023-01-02"
+	ps := []Passage{
+		{ha, a, chunkOf("a", 1, 11, 21, 5)}, // taken first: document a leads
+		{hb, b, chunkOf("b", 0, 0, 9, 4)},
+		{ha, a, chunkOf("a", 0, 0, 10, 5)}, // same document: no second header
+	}
+	c := Build(ps, 1000)
+	if want := textproc.Count(ha) + textproc.Count(hb) + 14; c.EvidenceTokens != want {
+		t.Errorf("evidence tokens = %d, want %d (each header once)", c.EvidenceTokens, want)
+	}
+	if got := strings.Join(c.ChunkIDs, ","); got != "a#1,b#0,a#0" {
+		t.Errorf("chunk ids = %s, want the order taken", got)
+	}
+	want := "Source: " + ha + "\n[S1] Alpha one.\n[S2] Alpha two.\n\nSource: " + hb + "\n[S3] Beta one.\n\n"
+	if c.Body != want {
+		t.Errorf("body =\n%s\nwant\n%s", c.Body, want)
+	}
+	if c.Handles[0].Start != 0 || c.Handles[1].Start != 11 || c.Handles[2].DocID != "b" {
+		t.Errorf("handles follow the display order: %+v", c.Handles)
+	}
+}
+
+func TestBuildSkipsWhatDoesNotFit(t *testing.T) {
+	a, b := "Alpha one. Alpha two.", "Beta one."
+	ha, hb := "A", "B"
+	ps := []Passage{
+		{ha, a, chunkOf("a", 0, 0, 10, 5)},
+		{hb, b, chunkOf("b", 0, 0, 9, 50)},  // too big: skipped
+		{ha, a, chunkOf("a", 1, 11, 21, 5)}, // fits because a's header is already paid
+	}
+	budget := textproc.Count(ha) + 10
+	c := Build(ps, budget)
+	if got := strings.Join(c.ChunkIDs, ","); got != "a#0,a#1" || !c.Truncated || c.EvidenceTokens != budget {
+		t.Errorf("got ids %s truncated %v tokens %d", got, c.Truncated, c.EvidenceTokens)
 	}
 }

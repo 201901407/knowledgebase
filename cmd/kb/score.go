@@ -152,7 +152,7 @@ func runScore(args []string) error {
 	fmt.Println("Per run")
 	printHeader()
 	for _, r := range runs {
-		printRow(r.cfg.System+" "+r.cfg.Bench+" "+shortModel(r.cfg.Model), r.scores)
+		printRow(r.cfg.System+" "+r.cfg.Bench+" "+shortModel(r.cfg.Model)+" "+r.cfg.PromptVersion, r.scores)
 		for _, t := range types(r.scores) {
 			printRow("  "+t, filterType(r.scores, t))
 		}
@@ -162,12 +162,12 @@ func runScore(args []string) error {
 		}
 	}
 
-	// Pool runs of the same system and generator (C1 across benchmarks); with exactly two
-	// groups, compare them paired: the second given minus the first.
+	// Pool runs of the same system, generator and prompt version (C1 across benchmarks); with
+	// exactly two groups, compare them paired: the second given minus the first.
 	pooled := map[string][]QScore{}
 	var groups []string
 	for _, r := range runs {
-		g := r.cfg.System + " " + shortModel(r.cfg.Model)
+		g := r.cfg.System + " " + shortModel(r.cfg.Model) + " " + r.cfg.PromptVersion
 		if _, ok := pooled[g]; !ok {
 			groups = append(groups, g)
 		}
@@ -219,7 +219,7 @@ func comparePaired(a, b string, sa, sb []QScore) {
 }
 
 func printHeader() {
-	fmt.Printf("  %-26s %4s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
+	fmt.Printf("  %-44s %4s %7s %7s %7s %7s %7s %7s %7s %6s %6s %6s %5s\n",
 		"", "n", "parsed", "acc", "f1", "abstain", "clean", "uncited", "invalid", "in", "out", "reason", "ms")
 }
 
@@ -259,7 +259,7 @@ func printRow(label string, ss []QScore) {
 	if nf1 == n {
 		f1s = fmt.Sprintf("%6.1f%%", 100*f1/nf1)
 	}
-	fmt.Printf("  %-26s %4d %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
+	fmt.Printf("  %-44s %4d %7s %7s %7s %7s %7s %7s %7s %6.0f %6.0f %6.0f %5.0f\n",
 		label, len(ss), pct(parsed), pct(acc), f1s, pct(abst), pct(clean), ratio(uncited, claims), ratio(invalid, cits),
 		in/n, out/n, rsn/n, ms/n)
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -15,7 +16,11 @@ import (
 )
 
 // PromptVersion changes whenever SystemPrompt or the context format changes.
-const PromptVersion = "answer-v1"
+const PromptVersion = "answer-v2" // v2: context format v2 (ContextFormat); prompt text unchanged
+
+// ContextFormat names how Build counts and lays out evidence; every retrieve config records it
+// (ADR-0007 section 4).
+const ContextFormat = "context-v2: each document's header shown and counted once, its chunks in text order"
 
 // Abstain is the exact short answer for "the evidence doesn't answer this".
 const Abstain = "Insufficient information."
@@ -80,25 +85,50 @@ type Context struct {
 	Truncated      bool     `json:"truncated"`       // a passage was dropped to stay within the budget
 }
 
-// Build renders passages in the given order until the evidence budget is reached.
+// Build takes passages in the given order, skipping any that doesn't fit and continuing, until
+// the evidence budget is reached. A passage costs its chunk's tokens, plus its document's header
+// when it is the first passage taken from that document. Each document is shown once: its
+// header, then its taken chunks in text order; documents in the order first taken (ADR-0007
+// section 4). ChunkIDs keep the order taken.
 func Build(ps []Passage, budget int) Context {
+	type doc struct {
+		p      Passage // the first taken: header and document text
+		chunks []textproc.Chunk
+	}
 	var c Context
-	var b strings.Builder
-	n := 0
+	var docs []*doc
+	byID := map[string]*doc{}
 	for _, p := range ps {
-		cost := textproc.Count(p.Header) + p.Chunk.Tokens
+		d := byID[p.Chunk.DocID]
+		cost := p.Chunk.Tokens
+		if d == nil {
+			cost += textproc.Count(p.Header)
+		}
 		if c.EvidenceTokens+cost > budget {
 			c.Truncated = true
 			continue
 		}
 		c.EvidenceTokens += cost
 		c.ChunkIDs = append(c.ChunkIDs, textproc.ChunkID(p.Chunk.DocID, p.Chunk.Ord))
-		fmt.Fprintf(&b, "Source: %s\n", p.Header)
-		for _, s := range p.Chunk.Sentences {
-			n++
-			h := fmt.Sprintf("S%d", n)
-			c.Handles = append(c.Handles, Handle{H: h, Loc: LocOf(p.Chunk.DocID, p.DocText, s.Start, s.End)})
-			fmt.Fprintf(&b, "[%s] %s\n", h, p.DocText[s.Start:s.End])
+		if d == nil {
+			d = &doc{p: p}
+			byID[p.Chunk.DocID] = d
+			docs = append(docs, d)
+		}
+		d.chunks = append(d.chunks, p.Chunk)
+	}
+	var b strings.Builder
+	n := 0
+	for _, d := range docs {
+		sort.Slice(d.chunks, func(i, j int) bool { return d.chunks[i].Ord < d.chunks[j].Ord })
+		fmt.Fprintf(&b, "Source: %s\n", d.p.Header)
+		for _, ch := range d.chunks {
+			for _, s := range ch.Sentences {
+				n++
+				h := fmt.Sprintf("S%d", n)
+				c.Handles = append(c.Handles, Handle{H: h, Loc: LocOf(ch.DocID, d.p.DocText, s.Start, s.End)})
+				fmt.Fprintf(&b, "[%s] %s\n", h, d.p.DocText[s.Start:s.End])
+			}
 		}
 		b.WriteString("\n")
 	}

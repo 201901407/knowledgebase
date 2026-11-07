@@ -1,6 +1,6 @@
 # ADR-0002: Document, chunk and citation model
 
-- **Status:** Accepted (open questions resolved by 0005; amended by [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002))
+- **Status:** Accepted (open questions resolved by 0005; amended by [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002) and [ADR-0007](0007-baselines-and-context-assembly.md#header-once-per-document-amended-context-format-v2))
 - **Depends on:** [ADR-0001](0001-benchmark-selection.md) (benchmarks), [ADR-0003](0003-evaluation-protocol.md) (metrics that use these spans)
 
 ## Decision summary
@@ -93,7 +93,7 @@ Ids are checked for collisions at ingestion. The paragraph order is deterministi
 
 ### Decision
 
-Each chunk's **searchable text** is `title · source · date` (MuSiQue: `title`) followed by the chunk text (joined by a newline, [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002)). The same header is shown with the chunk in the LLM's context, and counts toward the evidence budget equally for every system. Offsets and citations cover the chunk text only, never the header.
+Each chunk's **searchable text** is `title · source · date` (MuSiQue: `title`) followed by the chunk text (joined by a newline, [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0002)). ~~The same header is shown with the chunk in the LLM's context, and counts toward the evidence budget equally for every system.~~ **Amended by [ADR-0007 section 4](0007-baselines-and-context-assembly.md#header-once-per-document-amended-context-format-v2):** the header is shown in the LLM's context once per document, above that document's chunks. It counts toward the evidence budget once per document, equally for every system. Offsets and citations cover the chunk text only, never the header.
 
 ### Why
 

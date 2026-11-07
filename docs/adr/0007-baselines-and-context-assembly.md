@@ -1,6 +1,6 @@
 # ADR-0007: Baselines B1–B3, retrieval and context assembly
 
-- **Status:** Accepted (section 3's reranker and the chunk-size result revised by the tuning-set test in section 7)
+- **Status:** Accepted (section 3's reranker and the chunk-size result revised by the tuning-set test in section 7; section 4's context format amended to v2)
 - **Depends on:** [ADR-0002](0002-document-chunk-model.md) (chunks, searchable text, coverage rule), [ADR-0003](0003-evaluation-protocol.md) (systems B1–B3, context metrics), [ADR-0004](0004-tech-stack.md) (OpenSearch, stage outputs), [ADR-0005](0005-models-and-budget.md) (evidence budget) and [ADR-0006](0006-retrieval-models-and-runtime.md) (models, driver, stored vectors, grid)
 
 ## Decision summary
@@ -12,7 +12,7 @@
 | B1 (keyword) | BM25 top 50 over the searchable text: OpenSearch defaults (k1 = 1.2, b = 0.75), `english` analyser, `match` query |
 | B2 (semantic) | **Exact** dense search, top 50: cosine over every chunk vector. No approximate (HNSW) graph is built. |
 | B3 (hybrid + rerank) | The B1 and B2 lists merged **in Go** by **reciprocal rank fusion (k = 60)**; the top 50 are reranked by the cross-encoder |
-| Context assembly | The same for B1–B3: chunks in final rank order, **skipping any chunk that doesn't fit and continuing**, up to the 2,048-token budget |
+| Context assembly | The same for B1–B3: chunks in final rank order, **skipping any chunk that doesn't fit and continuing**, up to the 2,048-token budget; each document's header shown and counted once (section 4, amended) |
 | Ties | Every ranking breaks ties by chunk id (`<doc_id>#<ord>`), ascending |
 | Recorded | The retrieve stage records, per question, every candidate's BM25, dense, fusion and reranker scores and ranks, the final ranked list, and the assembled context |
 | Context metrics | All-evidence coverage (headline), evidence recall, Hits@10 and MRR@10, defined in section 5 |
@@ -70,15 +70,33 @@ ADR-0003 fixes what B1–B3 are. This ADR fixes how they run. Each choice follow
 
 The ranked list is turned into context by `answer.Build`, the same assembly C1 uses:
 - walk the list in rank order;
-- add a chunk if its header and text tokens fit in what remains of the 2,048-token budget;
+- add a chunk if it fits in what remains of the 2,048-token budget. Its cost is its text tokens, plus its document's header tokens when it is the first chunk taken from that document (amended, see below);
 - otherwise skip it and continue with the next.
 
-The context is shown in rank order.
+~~The context is shown in rank order.~~ **Amended:** each document is shown once, as its header followed by its chosen chunks in text order. Documents appear in the order their first chunk was taken.
 
 ### Why
 
 - **A token budget, not a fixed top-k.** Frameworks often take the top 5 or so chunks. With a fixed count, a system with longer chunks would get more text. A shared token budget (ADR-0003 section 2.3) makes the comparison about which text is chosen, not how much.
 - **Skip and continue** uses the whole budget, so no baseline is weakened by unused space.
+
+### Header once per document (amended: context format v2)
+
+The first format (v1) showed and counted the `title · source · date` header with every chunk. This change was decided on the tuning split, as "Revisiting knobs" below allows, after the first MultiHop-RAG eval run.
+
+- **The problem:** in S's tuning contexts, headers took about a quarter of the 2,048-token budget. A context holds about 16 chunks from 6 documents, so the same header repeated roughly 10 times. A trace of S's missing gold facts on tuning showed the first stage almost always finds the gold document: 1 of 205 facts had its document in no search's top 50. The losses come from which chunks fit. Reranking deeper (50 instead of 20 per search) left coverage unchanged at 46.7%, because the budget is what binds.
+- **Measured on tuning:** the recorded ranked lists were re-assembled with no new searches. The v1 rule reproduced every recorded context exactly. All-evidence coverage:
+
+  | System | v1 | Header once (v2) | v2 − v1 (95% CI) | Header once + neighbouring chunks |
+  |---|---|---|---|---|
+  | S | 46.7% | 50.7% | +4.0 [0.0, +9.3] | 40.0% |
+  | B3 | 30.7% | 33.3% | +2.7 [0.0, +6.7] | 32.0% |
+
+  Header once fits about 3 more chunks into the same budget. It has no parameter to tune, and it applies to every system alike.
+- **Neighbouring chunks (rejected):** also adding each chosen chunk's neighbours spends the budget on fewer documents (6.5 down to 4.4 for S) and lowers coverage. Multi-document questions need breadth more than surrounding text.
+- **Text order within a document:** chosen chunks read as they do in the article, and adjacent chunks join into continuous text. Rank still sets the order of documents.
+- **What stays the same:** the budget, the answer prompt text, citation handles (still one per sentence, numbered in display order), and the recorded chunk ids (still in the order taken).
+- **Versioning:** `answer.ContextFormat` is in every retrieve config, and `answer.PromptVersion` (in every answer config) moves to `answer-v2`. A v2 run therefore never reuses a v1 directory. The v1 eval runs stay committed and are reported as the first eval run. Every final result, including the S ablations, is re-run in v2.
 
 ## 5. Context metrics
 

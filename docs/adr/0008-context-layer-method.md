@@ -86,7 +86,7 @@ Tuning split, 75 answerable questions. One recorded split (plan-v2) serves both 
 
 - **Round-robin over the queries' reranked lists:** each need's best chunk in turn, with the original question last; then each one's second best; and so on.
 - A chunk already in the context is skipped. A chunk that doesn't fit in the remaining budget is skipped, and filling continues. Filling stops when every list is exhausted.
-- The budget is counted exactly as for B3 (header plus chunk tokens, ADR-0005 section 2.6). Chunks appear in the order they were picked, in B3's context format, under the same answer prompt (ADR-0003 section 2.3).
+- The budget is counted exactly as for B3 (ADR-0005 section 2.6). The context uses B3's format (ADR-0007 section 4: each document once, in the order its first chunk was picked) under the same answer prompt (ADR-0003 section 2.3).
 
 ### Why
 

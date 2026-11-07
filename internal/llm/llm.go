@@ -127,7 +127,7 @@ func (c *Client) Chat(ctx context.Context, req Request) (Response, error) {
 			c.Log("rate limited; waiting %s", wait.Round(100*time.Millisecond))
 			sleep(ctx, wait+250*time.Millisecond)
 			continue
-		case resp.StatusCode >= 500:
+		case resp.StatusCode >= 500 || providerParseFailure(resp.StatusCode, raw):
 			if attempt >= 6 {
 				return Response{}, fmt.Errorf("server error %d: %s", resp.StatusCode, snippet(raw))
 			}
@@ -183,4 +183,11 @@ func snippet(b []byte) string {
 		s = s[:400] + "…"
 	}
 	return s
+}
+
+// providerParseFailure reports the provider failing to parse its own model's output (Groq: 400,
+// code output_parse_failed). It is transient, so it is retried like a server error (ADR-0004
+// section 4).
+func providerParseFailure(status int, body []byte) bool {
+	return status == http.StatusBadRequest && strings.Contains(string(body), `"output_parse_failed"`)
 }

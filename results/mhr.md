@@ -18,10 +18,16 @@ Context format: `context-v2: each document's header shown and counted once, its 
 | C1 answers | `runs/mhr/C1-318145f185f1` |
 | S answers | `runs/mhr/S-cde1cdbebe4b` |
 | S-per-need-scoring answers | `runs/mhr/S-per-need-scoring-ded52a3a2d6f` |
+| B3 judge | `runs/mhr/judge-B3-db0ec9fa8cab` |
+| C1 judge | `runs/mhr/judge-C1-bb62a47ff184` |
+| S judge | `runs/mhr/judge-S-14031bdeac3d` |
 | B3 context, v1 | `runs/mhr/B3-8337c1b5c194` |
 | S context, v1 | `runs/mhr/S-072e1c736bb5` |
 | B3 answers, answer-v1 | `runs/mhr/B3-ebeb13cdbb63` |
 | S answers, answer-v1 | `runs/mhr/S-9bb087baf77f` |
+| judge repeat | `runs/mhr/judge-B3-83c379aa9f6e` and `runs/mhr/judge-B3-271600082409` |
+| judge repeat | `runs/mhr/judge-S-657fba567a31` and `runs/mhr/judge-S-31dd2b2df938` |
+| judge repeat | `runs/mhr/judge-C1-ca62353783a2` and `runs/mhr/judge-C1-1ab24d96f5c8` |
 
 ## 1. Context (answerable questions; ADR-0007 section 5)
 
@@ -77,6 +83,7 @@ S − B3:
 | Accuracy, temporal | +10.3 [-2.9, +23.5] (n=68) |
 | Null questions correctly declined | +2.9 [+0.0, +8.6] (n=35) |
 | Wrong abstain on answerable questions | -10.9 [-16.2, -6.0] (n=265) |
+| Citation recall, per answer (judge, not yet validated; answers making claims in both, within the judge's scope) | +3.7 [-2.9, +10.3] (n=161) |
 
 McNemar's exact test on accuracy: S right and B3 wrong on 39 questions, the reverse on 18; p = 0.0075.
 
@@ -102,3 +109,17 @@ S − each ablation (S−x removes one part, ADR-0008 section 7):
 | S coverage, context format v2 − v1 | +3.4 [+1.5, +5.7] (n=265) |
 | B3 accuracy, answer-v2 − answer-v1 | -2.0 [-6.3, +2.3] (n=300) |
 | S accuracy, answer-v2 − answer-v1 | -1.3 [-5.3, +2.7] (n=300) |
+
+## 5. Citation support (LLM judge, ADR-0003 section 3.4)
+
+Judge prompt: `judge-v1` (`a66d5d4e52ab`). **Not yet validated against hand labels** (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.
+
+Scope: the first 232 of the 300 questions in the committed split list (`data/splits/mhr_eval.txt`), the same questions for every system (ADR-0003 section 3.4).
+
+| System | Answers judged | Claims | Citation recall (claims supported) | Citations | Citation precision (citations relevant) |
+|---|---|---|---|---|---|
+| B3 | 167 | 332 | 68.1% | 1075 | 80.0% |
+| C1 | 202 | 417 | 81.3% | 773 | 94.8% |
+| S | 193 | 386 | 70.2% | 1159 | 80.2% |
+
+Run-to-run agreement (two independent passes over the same 197 answers, which differ only in the JSON mode): 355 / 387 claim verdicts agree (91.7%), 949 / 1034 citation verdicts (91.8%).

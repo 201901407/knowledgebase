@@ -12,8 +12,8 @@
 | Evidence budget | **2,048 tokens per question**, headers included, the same for every LLM-based system |
 | C1 (oracle) context | **The gold chunks** (chunks overlapping gold evidence), not whole articles. Defined on answerable questions only. |
 | Generator | **`openai/gpt-oss-20b`**, reasoning effort `low`, chosen over gpt-oss-120b by a pre-declared experiment on the tuning set (section 2) |
-| Second generator | A Qwen model of similar size to the chosen generator, used only to re-run the main comparison (S vs B3) on MultiHop-RAG |
-| Judge | **Gemini Flash**: a third model family, validated against hand labels (ADR-0003 section 3.4) |
+| Second generator | ~~A Qwen model of similar size to the chosen generator, used only to re-run the main comparison (S vs B3) on MultiHop-RAG~~ **Dropped** (amended, section 3) |
+| Judge | **`qwen/qwen3.8-27b` on Groq**: a different model family from the generator, validated against hand labels (ADR-0003 section 3.4). Amended; was Gemini Flash. |
 | Providers | Groq free tier for development and generator selection; paid per-token APIs for the frozen eval runs |
 
 ## Context
@@ -26,7 +26,7 @@
 | D2 | **Little parametric knowledge of the corpus** | A model that remembers the late-2023 news answers from memory, which hides the effect of retrieval (B0 measures this) |
 | D3 | **Reproducible for years** | Open-weights models, pinned and served by several providers, can be re-run even if one provider drops them. Vendor-only models get deprecated. |
 | D4 | **Fair comparisons** | Every LLM-based system uses the same generator, prompt, decoding settings and evidence budget (ADR-0003 section 2.3) |
-| D5 | **Low cost** | The full evaluation, robustness re-run and confirmation run should cost a few dollars |
+| D5 | **Low cost** | The full evaluation and confirmation run should cost a few dollars |
 
 ## 1. Tokenizer and evidence budget
 
@@ -139,8 +139,10 @@ These details weren't fixed by earlier ADRs; they are fixed here and apply to ev
 
 ## 3. Second generator and judge
 
-- **Second generator:** the main comparison (S vs B3) is re-run on MultiHop-RAG with a Qwen model of similar size to the chosen generator, scored with deterministic metrics only. It tests whether the context layer's gain holds for a different model family. Qwen is the most widely used open-weights family and is licensed Apache 2.0.
-- **Judge: Gemini Flash.** It belongs to a third family, so it grades neither generator's own output. A closed model is acceptable here because the judge isn't part of the system under test, its verdicts are stored in the raw outputs, and its agreement with about 50 hand labels is reported (ADR-0003 section 3.4).
+- **Second generator: dropped (amended).** ~~The main comparison (S vs B3) is re-run on MultiHop-RAG with a Qwen model of similar size to the chosen generator.~~ It would have tested whether the gain holds for a second model family. It isn't required to show the gain: every system already shares one generator, so the S vs B3 comparison is fair as it stands (D4). It would cost a full generation and scoring pass for both systems. Whether the gain holds for other generators is reported as untested in EVAL.md.
+- **Judge: `qwen/qwen3.8-27b` on Groq (amended).** It is a different family from the generator (gpt-oss), and with the second generator dropped no system's answers come from Qwen, so it never grades its own family's output. It is served by the same provider and API as the generator, so the existing `LLM` client is reused with no second account. ADR-0003 section 3.4 has the full judge specification.
+  - **Rejected:** `openai/gpt-oss-120b`, also on Groq: the same family as the generator, which risks favouring that family's writing. ~~`gemini-3.6-flash`~~, the earlier choice: its free tier allows 20 requests per day against about 1,100 needed, and it would add a second paid provider for no gain in judging.
+  - **Risk:** Groq lists the model as *preview*, so it can be withdrawn at short notice. Reported numbers don't depend on it: verdicts are stored and `make eval` never calls the judge. Only re-judging from scratch would need a substitute model, which would then be re-validated.
 
 ## 4. Budget
 
@@ -157,7 +159,7 @@ Estimated from the measured sizes above, assuming about 300 instruction tokens a
 | Prompt tuning and generator selection | 400 | 0.6M |
 | **Total** | **about 4,950** | **about 5.9M input + 0.5M output** |
 
-At current gpt-oss-20b prices (about $0.05 per 1M input tokens), the main evaluation costs **under $1**. The second-generator re-run, the confirmation run and the judge together add **a few dollars**. Doubling every prompt and output assumption raises the total by about 40%.
+At current gpt-oss-20b prices (about $0.05 per 1M input tokens), the main evaluation costs **under $1**. The confirmation run and the judge together add **a few dollars**; the judge's thinking makes its replies about 1,000 tokens each, at $0.80 / $4.00 per 1M tokens. **Measured (amended):** the judge cost more than estimated, because about 1 call in 6 is a retry and a strict-JSON pass over the tuning split was rejected (ADR-0003 section 3.4). To stay under $6 for the judge, the eval split is judged on a fixed 232 of its 300 questions (ADR-0003 section 3.4, *Scope*). Doubling every prompt and output assumption raises the total by about 40%.
 
 The budget above reflects these scope rules, which amend ADR-0003:
 - **B1 and B2 are retrieval-only.** They show how much keyword and semantic retrieval each contribute, so they report context metrics, not generated answers.
@@ -185,4 +187,4 @@ The budget above reflects these scope rules, which amend ADR-0003:
 ## Open questions
 
 - ~~The embedding model and the reranker, and where they run~~: resolved in [ADR-0006](0006-retrieval-models-and-runtime.md).
-- The exact Qwen and Gemini Flash versions, pinned when those runs start.
+- ~~The exact Qwen and Gemini Flash versions, pinned when those runs start.~~ Resolved: the judge is `qwen/qwen3.8-27b` (section 3); the second generator is dropped.

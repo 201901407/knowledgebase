@@ -15,8 +15,17 @@ From the raw MultiHop-RAG files and each run's raw records, for the runs a run l
     - the reply parsed by an independent parser; the output gate re-derived from the raw
       explanation (an answer survives if any handle it cites is in its context); accuracy on
       the shown and the generated answer, abstentions, McNemar's exact test
+  judge runs (ADR-0003 section 3.4)
+    - config: the listed answers, split, system and pass
+    - every answer in the judge's scope (the first judge_questions ids of the split list) whose
+      re-derived shown answer isn't the abstention is judged, once; nothing shown as the
+      abstention is judged
+    - every judged claim is text of the raw explanation, and its handles are cited there and
+      are in the context
+    - citation recall and precision recounted within scope; each repeat pair's settings differ
+      only in the prompt version, and their agreement is recounted
   results/<benchmark>.md
-    - its coverage, accuracy and McNemar numbers equal the independent ones
+    - its coverage, accuracy, McNemar and judge numbers equal the independent ones
 Usage: audit_runs.py results/<benchmark>_runs.json [data/raw]
 """
 import hashlib, json, math, os, re, sys, unicodedata
@@ -186,6 +195,67 @@ n = only_s + only_b
 p_mcnemar = min(1.0, 2 * sum(math.comb(n, i) for i in range(min(only_s, only_b) + 1)) / 2 ** n)
 print(f"McNemar S vs B3: {only_s} vs {only_b}, p = {p_mcnemar:.4f}")
 
+# --- judge runs
+squash = lambda t: re.sub(r"\s+", "", t)
+HG = r"\[(S\d+(?:\s*,\s*S\d+)*)\]"
+K = RL.get("judge_questions", 0)
+order = [l.strip() for l in open(os.path.join(os.path.dirname(raw.rstrip("/")) or ".", "splits", "mhr_" + RL["split"] + ".txt")) if l.strip()]
+scope = set(order[:K]) if K else set(order)
+def judge_lines(d, gdir, shown):
+    lines = [json.loads(l) for l in open(os.path.join(d, "judge.jsonl")) if l.strip()]
+    J = {r["qid"]: r for r in lines}
+    if len(J) != len(lines): bad(f"{d}: a question judged twice")
+    if not set(J) <= shown: bad(f"{d}: judged an answer shown as the abstention")
+    G = load(gdir, "generate")
+    for qid, r in J.items():
+        _, expl = parse(G[qid]["raw"])
+        bare = squash(re.sub(HG, "", expl))
+        handles = {h["h"] for h in G[qid]["context"]["handles"]}
+        cited = {h.strip() for grp in re.findall(HG, expl) for h in grp.split(",")}
+        if not r["claims"]: bad(f"{d} {qid}: no claims")
+        for c in r["claims"]:
+            if squash(c["text"]) not in bare: bad(f"{d} {qid} {c['id']}: claim isn't explanation text")
+            if not c["handles"] or not set(c["handles"]) <= handles & cited or len(c["relevant"]) != len(c["handles"]): bad(f"{d} {qid} {c['id']}: handles")
+    return J
+def shown_of(gdir, split_order=None):
+    G = load(gdir, "generate")
+    out = set()
+    for qid, g in G.items():
+        a, expl = parse(g["raw"])
+        handles = {h["h"] for h in g["context"]["handles"]}
+        cited = {h.strip() for grp in re.findall(HG, expl) for h in grp.split(",")}
+        if a is not None and a != ABST and cited & handles: out.add(qid)
+    return out
+def audit_judge(sysname, d):
+    cfg, gdir = cfg_of(d), RL["answers"][sysname]
+    if (cfg["system"], cfg["split"], cfg["answers"], cfg["pass"]) != (sysname, RL["split"], os.path.basename(gdir), 1): bad(f"{d}: config")
+    shown = shown_of(gdir)
+    J = judge_lines(d, gdir, shown)
+    if not (shown & scope) <= set(J): bad(f"{d}: {len((shown & scope) - set(J))} answers in scope not judged")
+    claims = [c for q, r in J.items() if q in scope for c in r["claims"]]
+    sup = sum(c["supported"] for c in claims); cits = sum(len(c["relevant"]) for c in claims); rel = sum(sum(c["relevant"]) for c in claims)
+    n = len(set(J) & scope)
+    print(f"judge {sysname:20s} {os.path.basename(d)}: {n} answers in scope; recall {sup}/{len(claims)} = {100*sup/len(claims):.1f}%, precision {rel}/{cits} = {100*rel/cits:.1f}%")
+    return (n, len(claims), sup, cits, rel)
+
+judged = {sysname: audit_judge(sysname, d) for sysname, d in sorted(RL.get("judge", {}).items())}
+agree = [0, 0, 0, 0, 0]
+for pr in RL.get("judge_repeats", []):
+    ca, cb = cfg_of(pr["a"]), cfg_of(pr["b"])
+    strip = lambda c: {k: v for k, v in c.items() if k not in ("prompt_version", "prompt_sha")}
+    if strip(ca) != strip(cb) or ca["prompt_version"] == cb["prompt_version"]: bad(f"judge repeat {pr}: settings differ beyond the prompt version")
+    gdir = os.path.join(os.path.dirname(pr["a"]), ca["answers"])
+    shown = shown_of(gdir)
+    A, B = judge_lines(pr["a"], gdir, shown), judge_lines(pr["b"], gdir, shown)
+    for q in set(A) & set(B):
+        agree[0] += 1
+        for a, b in zip(A[q]["claims"], B[q]["claims"]):
+            if a["text"] != b["text"] or a["handles"] != b["handles"]: bad(f"judge repeat {q}: claims differ")
+            agree[1] += 1; agree[2] += a["supported"] == b["supported"]
+            for x, y in zip(a["relevant"], b["relevant"]): agree[3] += 1; agree[4] += x == y
+if RL.get("judge_repeats"):
+    print(f"judge repeat: {agree[0]} answers; {agree[2]}/{agree[1]} claim verdicts agree, {agree[4]}/{agree[3]} citation verdicts")
+
 # --- the published results file
 report = open(os.path.join(os.path.dirname(runs_path), RL["benchmark"] + ".md")).read()
 def row(section, system):
@@ -201,5 +271,16 @@ for sysname, d in RL["answers"].items():
     if r is None or r[0] != want[0] or abs(r[1] - want[1]) > 1e-9 or abs(r[2] - want[2]) > 1e-9: bad(f"results: {sysname} answers row {r}, independent {want}")
 m = re.search(r"S right and B3 wrong on (\d+) questions, the reverse on (\d+); p = ([0-9]+\.[0-9]+)", report)
 if not m or (int(m.group(1)), int(m.group(2))) != (only_s, only_b) or abs(float(m.group(3)) - round(p_mcnemar, 4)) > 1e-9: bad("results: McNemar line")
+pc = lambda x, n: round(100 * x / n, 1)
+for sysname, (n, c, sup, cits, rel) in judged.items():
+    m = re.search(r"^\| " + re.escape(sysname) + r" \| (\d+) \| (\d+) \| ([0-9.]+)% \| (\d+) \| ([0-9.]+)% \|$", report.split("## 5.", 1)[-1], re.M)
+    if not m or (int(m.group(1)), int(m.group(2)), int(m.group(4))) != (n, c, cits) or abs(float(m.group(3)) - pc(sup, c)) > 1e-9 or abs(float(m.group(5)) - pc(rel, cits)) > 1e-9:
+        bad(f"results: {sysname} judge row")
+if RL.get("judge_repeats"):
+    m = re.search(r"same (\d+) answers, which differ only in the JSON mode\): (\d+) / (\d+) claim verdicts agree \([0-9.]+%\), (\d+) / (\d+) citation verdicts", report)
+    if not m or [int(m.group(1)), int(m.group(3)), int(m.group(2)), int(m.group(5)), int(m.group(4))] != agree: bad("results: judge agreement line")
+if K:
+    m = re.search(r"Scope: the first (\d+) of the (\d+) questions", report)
+    if not m or (int(m.group(1)), int(m.group(2))) != (K, len(order)): bad("results: judge scope line")
 print("problems:", problems)
 sys.exit(1 if problems else 0)

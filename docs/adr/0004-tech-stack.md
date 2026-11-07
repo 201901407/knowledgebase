@@ -66,7 +66,7 @@
   - **A stage with its own settings gets its own directory**, keyed by those settings plus the name of the directory it reads. S's split replies are in `plan-<hash>/plan.jsonl`, and S's retrieve config names that directory. B3's and S's answers are in `<system>-<hash>/generate.jsonl`, whose config holds the generator settings plus the retrieve directory's name. Changing the generator never reruns retrieval, and a new retrieval gives a new answer directory.
   - The answer stage rebuilds each context from the recorded ranked list and stops if the result differs from the recorded context. The generator therefore reads exactly the context that the context metrics scored.
   - A crash can leave at most one half-written last line. It is ignored on load, and that question is rerun.
-  - Only successful results are written. Rate-limit errors and timeouts are retried with backoff and never recorded as answers. So are server errors, and the provider's own failures to parse the model's output (Groq returns these as a 400 with code `output_parse_failed`, and a retry of the same request succeeds). The number of retries is bounded, and the run stops once it is reached.
+  - Only successful results are written. Rate-limit errors and timeouts are retried with backoff and never recorded as answers. So are server errors, and the provider's own failures to parse the model's output (Groq returns these as a 400 with code `output_parse_failed`, or `json_validate_failed` when the reply breaks a requested JSON schema; a retry of the same request succeeds). The number of retries is bounded, and the run stops once it is reached.
 - **When to revisit:** continuous, multi-step ingestion from live sources (fetch, parse, chunk, embed, index, each retried on its own) is a durable workflow problem, and Temporal fits it.
 
 ### 5. No cache layer
@@ -108,6 +108,7 @@
   - `make eval` runs `kb report` on each benchmark's committed run list, `results/<benchmark>_runs.json`, which names the run directory behind every row. It writes `results/<benchmark>.md`.
   - Every number in EVAL.md is copied from that file. Every confidence interval comes from kb's paired bootstrap with its fixed seed, and S vs B3 accuracy also gets McNemar's test (ADR-0003 section 4).
   - The report checks each listed run's config (benchmark, split, system, context format and prompt version) and stops on a mismatch. A wrong or stale run therefore can't feed a table.
+  - Judge runs are listed too, one per judged system plus the repeat pass (ADR-0003 section 3.4). The report checks each judged the listed answers with the current judge prompt, and that it holds exactly one verdict per shown answer that makes claims, with the same claims and citations as the shown answer rebuilt from the raw reply. It reads stored verdicts only, so `make eval` still needs no API keys.
   - Comparisons that ADR-0003 section 4 doesn't pre-declare (format history, gaps to the oracle) appear in a separate section marked descriptive.
   - **Why:** comparing runs one pair at a time, and scoring a glob of every run, mixed tuning, eval and superseded versions in one output. An explicit list makes every number traceable to its runs.
   - `make audit` reruns the independent checks in `scripts/audit/`, which share no code with kb.

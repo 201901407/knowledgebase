@@ -250,3 +250,11 @@ func Shown(o Output, claims []Claim) (shown Output, kept []Claim, removed int) {
 	}
 	return o, kept, removed
 }
+
+var spaceBeforePunct = regexp.MustCompile(`\s+([.,;:!?])`)
+
+// StripHandles removes citation handles from a sentence, e.g. for the judge (ADR-0003 section 3.4).
+func StripHandles(s string) string {
+	s = handleRe.ReplaceAllString(s, "")
+	return strings.TrimSpace(spaceBeforePunct.ReplaceAllString(strings.Join(strings.Fields(s), " "), "$1"))
+}

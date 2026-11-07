@@ -10,6 +10,7 @@ import (
 
 	"kb/internal/answer"
 	"kb/internal/corpus"
+	"kb/internal/judge"
 	"kb/internal/metrics"
 )
 
@@ -18,8 +19,18 @@ import (
 type ReportRuns struct {
 	Bench   string            `json:"benchmark"`
 	Split   string            `json:"split"`
-	Context map[string]string `json:"context"` // system -> retrieve run (B3, S, S-<ablation>)
-	Answers map[string]string `json:"answers"` // system -> generate run (B3, S, C1, S-<ablation>)
+	Context map[string]string `json:"context"`         // system -> retrieve run (B3, S, S-<ablation>)
+	Answers map[string]string `json:"answers"`         // system -> generate run (B3, S, C1, S-<ablation>)
+	Judge   map[string]string `json:"judge,omitempty"` // system -> judge run (B3, S, C1)
+	// JudgeQuestions limits the judge to the first K ids of the committed split list (0: all);
+	// ADR-0003 section 3.4.
+	JudgeQuestions int `json:"judge_questions,omitempty"`
+	// JudgeRepeats are pairs of judge runs over the same answers, differing only in the JSON
+	// mode; their agreement measures run-to-run variation (ADR-0003 section 3.4).
+	JudgeRepeats []struct {
+		A string `json:"a"`
+		B string `json:"b"`
+	} `json:"judge_repeats,omitempty"`
 	History struct {
 		Context map[string]string `json:"context"` // system -> retrieve run in context format v1
 		Answers map[string]string `json:"answers"` // system -> generate run with answer-v1
@@ -30,6 +41,7 @@ type ReportRuns struct {
 func runReport(args []string) error {
 	fs := newFlags("report")
 	dataDir := fs.String("data", "data/raw", "raw dataset directory")
+	splitsDir := fs.String("splits", "data/splits", "committed split id lists")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
 		return fmt.Errorf("usage: kb report results/<benchmark>_runs.json")
@@ -59,8 +71,38 @@ func runReport(args []string) error {
 	if err != nil {
 		return err
 	}
+	jd := judged{scores: map[string][]JScore{}, questions: rl.JudgeQuestions}
+	var scope map[string]bool
+	if rl.JudgeQuestions > 0 {
+		ids, _, err := readSplit(*splitsDir, rl.Bench, rl.Split)
+		if err != nil {
+			return err
+		}
+		if rl.JudgeQuestions > len(ids) {
+			return fmt.Errorf("judge_questions %d, but the split has %d", rl.JudgeQuestions, len(ids))
+		}
+		jd.total = len(ids)
+		scope = map[string]bool{}
+		for _, id := range ids[:rl.JudgeQuestions] {
+			scope[id] = true
+		}
+	}
+	for _, sys := range sortedKeys(rl.Judge) {
+		if jd.scores[sys], err = loadJudgeRun(rl, sys, rl.Judge[sys], scope, *dataDir, sets); err != nil {
+			return err
+		}
+	}
+	for _, pr := range rl.JudgeRepeats {
+		a, err := loadJudgePair(pr.A, pr.B, *dataDir, sets)
+		if err != nil {
+			return err
+		}
+		for i := range a {
+			jd.repeat[i] += a[i]
+		}
+	}
 	var w strings.Builder
-	writeReport(&w, rl, ctx, ctxV1, ans, ansV1)
+	writeReport(&w, rl, ctx, ctxV1, ans, ansV1, jd)
 	out := filepath.Join(filepath.Dir(fs.Arg(0)), rl.Bench+".md")
 	if err := os.WriteFile(out, []byte(w.String()), 0o644); err != nil {
 		return err
@@ -180,7 +222,15 @@ var (
 func ofType(t string) func(QScore) bool  { return func(s QScore) bool { return s.Type == t } }
 func ofCType(t string) func(CScore) bool { return func(s CScore) bool { return s.Type == t } }
 
-func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CScore, ans, ansV1 map[string][]QScore) {
+// judged holds the judge's per-answer counts by system, and the repeat pass's agreement with
+// pass 1: answers, claims, claims agreeing, citations, citations agreeing.
+type judged struct {
+	scores           map[string][]JScore
+	questions, total int // the judge's scope: the first questions of total in the split list (0: all)
+	repeat           [5]int
+}
+
+func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CScore, ans, ansV1 map[string][]QScore, jd judged) {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f+"\n", a...) }
 	p("# %s %s results", rl.Bench, rl.Split)
 	p("")
@@ -195,10 +245,14 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	for _, g := range []struct {
 		kind string
 		runs map[string]string
-	}{{"context", rl.Context}, {"answers", rl.Answers}, {"context, v1", rl.History.Context}, {"answers, answer-v1", rl.History.Answers}} {
+	}{{"context", rl.Context}, {"answers", rl.Answers}, {"judge", rl.Judge},
+		{"context, v1", rl.History.Context}, {"answers, answer-v1", rl.History.Answers}} {
 		for _, sys := range sortedKeys(g.runs) {
 			p("| %s %s | `%s` |", sys, g.kind, g.runs[sys])
 		}
+	}
+	for _, pr := range rl.JudgeRepeats {
+		p("| judge repeat | `%s` and `%s` |", pr.A, pr.B)
 	}
 
 	// 1. Context
@@ -323,6 +377,11 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	}
 	p("| Null questions correctly declined | %s |", diff(paired(ans["S"], ans["B3"], qKey, null, accOf)))
 	p("| Wrong abstain on answerable questions | %s |", diff(paired(ans["S"], ans["B3"], qKey, answerable, abstOf)))
+	if len(jd.scores) > 0 {
+		jkey := func(s JScore) string { return s.QID }
+		xs, xb := paired(jd.scores["S"], jd.scores["B3"], jkey, func(JScore) bool { return true }, JScore.supportedShare)
+		p("| Citation recall, per answer (judge, not yet validated; answers making claims in both, within the judge's scope) | %s |", diff(xs, xb))
+	}
 	onlyS, onlyB, pv := metrics.McNemar(paired(ans["S"], ans["B3"], qKey, allQ, accOf))
 	p("")
 	p("McNemar's exact test on accuracy: S right and B3 wrong on %d questions, the reverse on %d; p = %.4f.", onlyS, onlyB, pv)
@@ -363,5 +422,33 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	}
 	for _, sys := range sortedKeys(ansV1) {
 		p("| %s accuracy, %s − answer-v1 | %s |", sys, answer.PromptVersion, diff(paired(ans[sys], ansV1[sys], qKey, allQ, accOf)))
+	}
+
+	// 5. Judge
+	if len(jd.scores) == 0 {
+		return
+	}
+	p("")
+	p("## 5. Citation support (LLM judge, ADR-0003 section 3.4)")
+	p("")
+	p("Judge prompt: `%s` (`%s`). **Not yet validated against hand labels** (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.", judge.PromptVersion, judge.PromptHash())
+	if jd.questions > 0 {
+		p("")
+		p("Scope: the first %d of the %d questions in the committed split list (`data/splits/%s_%s.txt`), the same questions for every system (ADR-0003 section 3.4).", jd.questions, jd.total, rl.Bench, rl.Split)
+	}
+	p("")
+	p("| System | Answers judged | Claims | Citation recall (claims supported) | Citations | Citation precision (citations relevant) |")
+	p("|---|---|---|---|---|---|")
+	for _, sys := range sortedKeys(jd.scores) {
+		var c, sp, ct, rv int
+		for _, s := range jd.scores[sys] {
+			c, sp, ct, rv = c+s.Claims, sp+s.Supported, ct+s.Citations, rv+s.Relevant
+		}
+		p("| %s | %d | %d | %s | %d | %s |", sys, len(jd.scores[sys]), c, pct(float64(sp)/float64(max(c, 1))), ct, pct(float64(rv)/float64(max(ct, 1))))
+	}
+	if r := jd.repeat; r[0] > 0 {
+		p("")
+		p("Run-to-run agreement (two independent passes over the same %d answers, which differ only in the JSON mode): %d / %d claim verdicts agree (%s), %d / %d citation verdicts (%s).",
+			r[0], r[2], r[1], pct(float64(r[2])/float64(max(r[1], 1))), r[4], r[3], pct(float64(r[4])/float64(max(r[3], 1))))
 	}
 }

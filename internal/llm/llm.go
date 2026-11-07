@@ -30,9 +30,12 @@ type Request struct {
 	Model               string    `json:"model"`
 	Messages            []Message `json:"messages"`
 	Temperature         float64   `json:"temperature"`
-	Seed                int       `json:"seed"`
+	Seed                int       `json:"seed,omitempty"` // 0: not sent
 	MaxCompletionTokens int       `json:"max_completion_tokens"`
 	ReasoningEffort     string    `json:"reasoning_effort,omitempty"`
+	ReasoningFormat     string    `json:"reasoning_format,omitempty"` // e.g. "hidden": reasoning kept out of the reply
+	TopP                float64   `json:"top_p,omitempty"`            // 0: not sent
+	ResponseFormat      any       `json:"response_format,omitempty"`  // e.g. a JSON schema the reply must match
 }
 
 type Response struct {
@@ -131,7 +134,7 @@ func (c *Client) Chat(ctx context.Context, req Request) (Response, error) {
 			if attempt >= 6 {
 				return Response{}, fmt.Errorf("server error %d: %s", resp.StatusCode, snippet(raw))
 			}
-			c.Log("server error %d (attempt %d); retrying in %s", resp.StatusCode, attempt, backoff)
+			c.Log("server error %d (attempt %d); retrying in %s: %s", resp.StatusCode, attempt, backoff, snippet(raw))
 			sleep(ctx, backoff)
 			backoff *= 2
 			continue
@@ -185,9 +188,11 @@ func snippet(b []byte) string {
 	return s
 }
 
-// providerParseFailure reports the provider failing to parse its own model's output (Groq: 400,
-// code output_parse_failed). It is transient, so it is retried like a server error (ADR-0004
-// section 4).
+// providerParseFailure reports the provider rejecting its own model's output (Groq: 400, code
+// output_parse_failed, or json_validate_failed when the reply breaks the requested JSON schema).
+// It is transient, so it is retried like a server error (ADR-0004 section 4).
 func providerParseFailure(status int, body []byte) bool {
-	return status == http.StatusBadRequest && strings.Contains(string(body), `"output_parse_failed"`)
+	b := string(body)
+	return status == http.StatusBadRequest &&
+		(strings.Contains(b, `"output_parse_failed"`) || strings.Contains(b, `"json_validate_failed"`))
 }

@@ -1,0 +1,17 @@
+{
+  "system": "S",
+  "benchmark": "mhr",
+  "split": "tuning",
+  "provider_base_url": "https://api.groq.com/openai/v1",
+  "model": "qwen/qwen3.8-27b",
+  "prompt_version": "judge-v1",
+  "prompt_sha": "a66d5d4e52ab",
+  "temperature": 1,
+  "top_p": 0.95,
+  "reasoning_effort": "low",
+  "reasoning_format": "hidden",
+  "max_completion_tokens": 8192,
+  "json_schema": true,
+  "answers": "S-616907071f53",
+  "pass": 1
+}

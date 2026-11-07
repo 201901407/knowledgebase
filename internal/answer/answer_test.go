@@ -118,3 +118,12 @@ func TestShownGate(t *testing.T) {
 		t.Errorf("an unparsed reply is shown as the abstention: %+v", shown)
 	}
 }
+
+func TestStripHandles(t *testing.T) {
+	if got := StripHandles("So the first came before the second [S2][S7]."); got != "So the first came before the second." {
+		t.Errorf("got %q", got)
+	}
+	if got := StripHandles("A [S1, S3] and B [S4] ."); got != "A and B." {
+		t.Errorf("got %q", got)
+	}
+}

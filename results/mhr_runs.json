@@ -15,6 +15,26 @@
     "C1": "runs/mhr/C1-318145f185f1",
     "S-per-need-scoring": "runs/mhr/S-per-need-scoring-ded52a3a2d6f"
   },
+  "judge": {
+    "B3": "runs/mhr/judge-B3-db0ec9fa8cab",
+    "S": "runs/mhr/judge-S-14031bdeac3d",
+    "C1": "runs/mhr/judge-C1-bb62a47ff184"
+  },
+  "judge_questions": 232,
+  "judge_repeats": [
+    {
+      "a": "runs/mhr/judge-B3-83c379aa9f6e",
+      "b": "runs/mhr/judge-B3-271600082409"
+    },
+    {
+      "a": "runs/mhr/judge-S-657fba567a31",
+      "b": "runs/mhr/judge-S-31dd2b2df938"
+    },
+    {
+      "a": "runs/mhr/judge-C1-ca62353783a2",
+      "b": "runs/mhr/judge-C1-1ab24d96f5c8"
+    }
+  ],
   "history": {
     "context": {
       "B3": "runs/mhr/B3-8337c1b5c194",

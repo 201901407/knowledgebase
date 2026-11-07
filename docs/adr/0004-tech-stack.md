@@ -104,6 +104,13 @@
   | `make eval-live` | Regenerate the raw outputs (needs API keys) |
 
 - **Rejected alternative:** also containerising the Go binary. A single `go build` is simpler and easier to follow.
+- **Amended: one source of truth for reported numbers.**
+  - `make eval` runs `kb report` on each benchmark's committed run list, `results/<benchmark>_runs.json`, which names the run directory behind every row. It writes `results/<benchmark>.md`.
+  - Every number in EVAL.md is copied from that file. Every confidence interval comes from kb's paired bootstrap with its fixed seed, and S vs B3 accuracy also gets McNemar's test (ADR-0003 section 4).
+  - The report checks each listed run's config (benchmark, split, system, context format and prompt version) and stops on a mismatch. A wrong or stale run therefore can't feed a table.
+  - Comparisons that ADR-0003 section 4 doesn't pre-declare (format history, gaps to the oracle) appear in a separate section marked descriptive.
+  - **Why:** comparing runs one pair at a time, and scoring a glob of every run, mixed tuning, eval and superseded versions in one output. An explicit list makes every number traceable to its runs.
+  - `make audit` reruns the independent checks in `scripts/audit/`, which share no code with kb.
 
 ## Consequences
 

@@ -2,7 +2,7 @@
 PYTHON ?= python3.11
 KB     := bin/kb
 
-.PHONY: setup opensearch venv models datasets build ingest tune-chunks eval
+.PHONY: setup opensearch venv models datasets build ingest tune-chunks eval audit
 
 ## setup: start OpenSearch, create the driver venv, fetch and verify models and datasets
 setup: opensearch venv models datasets build
@@ -37,6 +37,11 @@ tune-chunks: build
 	  $(KB) eval -system B3 -bench mhr -split tuning -chunk $$c -reranker $$r || exit 1; done; done
 	$(KB) score $$(ls -d runs/mhr/B[123]-*)
 
-## eval: rebuild every metric from the committed raw outputs (no API keys, no models)
+## eval: rebuild every reported number from the committed raw outputs (no API keys, no models):
+## results/<benchmark>.md from the runs that results/<benchmark>_runs.json names (ADR-0004 section 8)
 eval: build
-	$(KB) score $$(ls -d runs/*/C1-* runs/mhr/B[123]-* runs/mhr/S-* 2>/dev/null)
+	for f in results/*_runs.json; do $(KB) report $$f || exit 1; done
+
+## audit: independent re-checks of the reported runs, sharing no code with kb (after make eval)
+audit:
+	python3 -I scripts/audit/audit_runs.py results/mhr_runs.json

@@ -97,6 +97,44 @@ func scoreRecord(q *corpus.Question, r GenRecord) QScore {
 	return s
 }
 
+// scoreGenRun rebuilds a generate run's per-question scores from its raw replies (ADR-0004:
+// parsing rules may change; raw outputs don't) and writes them to scores.jsonl.
+func scoreGenRun(dir, dataDir string, sets map[string]*corpus.Set) (RunConfig, []QScore, error) {
+	var cfg RunConfig
+	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		return cfg, nil, err
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		return cfg, nil, err
+	}
+	k := cfg.Bench + "/" + cfg.Split
+	if sets[k] == nil {
+		if sets[k], err = loadSet(dataDir, cfg.Bench, cfg.Split); err != nil {
+			return cfg, nil, err
+		}
+	}
+	var scores []QScore
+	err = runlog.Read(dir, "generate", func(line []byte) error {
+		var r GenRecord
+		if err := json.Unmarshal(line, &r); err != nil {
+			return err
+		}
+		q := sets[k].Question(r.QID)
+		if q == nil {
+			return fmt.Errorf("%s: unknown qid %s", dir, r.QID)
+		}
+		r.Output = answer.Parse(r.Raw)
+		r.Claims = answer.Claims(r.Output.Explanation, r.Context)
+		scores = append(scores, scoreRecord(q, r))
+		return nil
+	})
+	if err != nil {
+		return cfg, nil, err
+	}
+	return cfg, scores, writeScores(dir, scores)
+}
+
 type runScores struct {
 	dir    string
 	cfg    RunConfig
@@ -118,42 +156,11 @@ func runScore(args []string) error {
 			rdirs = append(rdirs, dir) // a retrieval-only run (ADR-0007)
 			continue
 		}
-		var cfg RunConfig
-		b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+		cfg, scores, err := scoreGenRun(dir, *dataDir, sets)
 		if err != nil {
 			return err
 		}
-		if err := json.Unmarshal(b, &cfg); err != nil {
-			return err
-		}
-		k := cfg.Bench + "/" + cfg.Split
-		if sets[k] == nil {
-			if sets[k], err = loadSet(*dataDir, cfg.Bench, cfg.Split); err != nil {
-				return err
-			}
-		}
-		rs := runScores{dir: dir, cfg: cfg}
-		err = runlog.Read(dir, "generate", func(line []byte) error {
-			var r GenRecord
-			if err := json.Unmarshal(line, &r); err != nil {
-				return err
-			}
-			q := sets[k].Question(r.QID)
-			if q == nil {
-				return fmt.Errorf("%s: unknown qid %s", dir, r.QID)
-			}
-			// Rebuild from the raw reply (ADR-0004): parsing rules may change; raw outputs don't.
-			r.Output = answer.Parse(r.Raw)
-			r.Claims = answer.Claims(r.Output.Explanation, r.Context)
-			rs.scores = append(rs.scores, scoreRecord(q, r))
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		if err := writeScores(dir, rs.scores); err != nil {
-			return err
-		}
+		rs := runScores{dir: dir, cfg: cfg, scores: scores}
 		runs = append(runs, rs)
 	}
 
@@ -178,12 +185,12 @@ func runScore(args []string) error {
 		}
 	}
 
-	// Pool runs of the same system, generator and prompt version (C1 across benchmarks); with
-	// exactly two groups, compare them paired: the second given minus the first.
+	// Pool runs of the same split, system, generator and prompt version (C1 across benchmarks);
+	// with exactly two groups, compare them paired: the second given minus the first.
 	pooled := map[string][]QScore{}
 	var groups []string
 	for _, r := range runs {
-		g := r.cfg.System + " " + shortModel(r.cfg.Model) + " " + r.cfg.PromptVersion
+		g := r.cfg.Split + " " + r.cfg.System + " " + shortModel(r.cfg.Model) + " " + r.cfg.PromptVersion
 		if _, ok := pooled[g]; !ok {
 			groups = append(groups, g)
 		}

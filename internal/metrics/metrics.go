@@ -2,6 +2,7 @@
 package metrics
 
 import (
+	"math"
 	"math/rand/v2"
 	"regexp"
 	"sort"
@@ -123,4 +124,27 @@ func PairedBootstrap(a, b []float64, resamples int) (diff, lo, hi float64) {
 	}
 	sort.Float64s(stats)
 	return diff, stats[int(0.025*float64(resamples))], stats[int(0.975*float64(resamples))-1]
+}
+
+// McNemar is the exact two-sided McNemar test for paired binary outcomes (ADR-0003 section 4).
+// onlyA counts items where a is 1 and b is 0, onlyB the reverse. With no real difference the
+// discordant items split 50/50, so p = 2·P(X ≤ min(onlyA, onlyB)) for X ~ Binomial(n, 1/2),
+// n = onlyA + onlyB, capped at 1.
+func McNemar(a, b []float64) (onlyA, onlyB int, p float64) {
+	for i := range a {
+		switch {
+		case a[i] == 1 && b[i] == 0:
+			onlyA++
+		case a[i] == 0 && b[i] == 1:
+			onlyB++
+		}
+	}
+	n, k := onlyA+onlyB, min(onlyA, onlyB)
+	lnN, _ := math.Lgamma(float64(n + 1))
+	for i := 0; i <= k; i++ {
+		li, _ := math.Lgamma(float64(i + 1))
+		lr, _ := math.Lgamma(float64(n - i + 1))
+		p += math.Exp(lnN - li - lr - float64(n)*math.Ln2)
+	}
+	return onlyA, onlyB, math.Min(1, 2*p)
 }

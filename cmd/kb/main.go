@@ -30,6 +30,8 @@ func main() {
 		err = runEval(os.Args[2:])
 	case "score":
 		err = runScore(os.Args[2:])
+	case "report":
+		err = runReport(os.Args[2:])
 	default:
 		usage()
 	}
@@ -40,7 +42,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: kb <split|ingest|eval|score> [flags]   (kb <command> -h for flags)")
+	fmt.Fprintln(os.Stderr, "usage: kb <split|ingest|eval|score|report> [flags]   (kb <command> -h for flags)")
 	os.Exit(2)
 }
 

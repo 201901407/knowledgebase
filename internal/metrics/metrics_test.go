@@ -1,6 +1,9 @@
 package metrics
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestNormMHR(t *testing.T) {
 	for in, want := range map[string]string{
@@ -50,4 +53,24 @@ func TestSQuADUsesASCIIPunctuationOnly(t *testing.T) {
 	if got := NormMHR("Côte d’Ivoire!"); got != "côte divoire" {
 		t.Errorf("MHR normalisation strips Unicode punctuation, got %q", got)
 	}
+}
+
+func TestMcNemar(t *testing.T) {
+	// 10 items only a got right, 2 only b: p = 2·(C(12,0)+C(12,1)+C(12,2))/2^12 = 158/4096
+	a := append(append(make([]float64, 0, 15), ones(10)...), 0, 0, 1, 1, 0)
+	b := append(append(make([]float64, 0, 15), make([]float64, 10)...), 1, 1, 1, 1, 0)
+	if x, y, p := McNemar(a, b); x != 10 || y != 2 || math.Abs(p-158.0/4096) > 1e-12 {
+		t.Errorf("got %d %d p=%v, want 10 2 %v", x, y, p, 158.0/4096)
+	}
+	if _, _, p := McNemar([]float64{1, 0}, []float64{1, 0}); p != 1 {
+		t.Errorf("no discordant items: p = %v, want 1", p)
+	}
+}
+
+func ones(n int) []float64 {
+	s := make([]float64, n)
+	for i := range s {
+		s[i] = 1
+	}
+	return s
 }

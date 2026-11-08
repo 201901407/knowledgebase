@@ -1,7 +1,7 @@
 # ADR-0004: Tech stack and run model
 
 - **Status:** Accepted (amended by [ADR-0005](0005-models-and-budget.md#amendment-to-adr-0004), [ADR-0006](0006-retrieval-models-and-runtime.md#amendment-to-adr-0004))
-- **Depends on:** [ADR-0002](0002-document-chunk-model.md) (one shared index, sentence-span citations) and [ADR-0003](0003-evaluation-protocol.md) (systems, raw outputs, `make eval` / `make eval-live`), which this ADR amends (see [Amendment to ADR-0003](#amendment-to-adr-0003))
+- **Depends on:** [ADR-0002](0002-document-chunk-model.md) (one shared index, sentence-span citations) and [ADR-0003](0003-evaluation-protocol.md) (systems, raw outputs, `make eval`; `make eval-live` dropped, section 8), which this ADR amends (see [Amendment to ADR-0003](#amendment-to-adr-0003))
 
 ## Decision summary
 
@@ -75,7 +75,7 @@
 - ~~**Embeddings and reranker scores** come from local, deterministic models, so they are recomputed (at ingest and query time) rather than stored.~~ Superseded by [ADR-0006](0006-retrieval-models-and-runtime.md#5-stored-vectors-and-scores): measured embedding cost is high, so chunk vectors are stored per index build and reranker scores are recorded in the retrieve stage output.
 - **What a reviewer can do:**
   - `make eval` rebuilds every metric and table from the committed raw outputs with **no API keys** (D2).
-  - `make eval-live` regenerates the raw outputs with their own keys.
+  - ~~`make eval-live` regenerates the raw outputs with their own keys.~~ Dropped (section 8): `kb eval` and `kb judge` regenerate any run, with the settings recorded in its `config.json`.
   - What they can't do is replay the whole pipeline without keys. We accept this, because the committed raw outputs already show exactly what every system retrieved, generated and cited.
 - **Runtime and cost:** every model-call line records its token usage and latency, so the runtime and cost figures in the README come from the raw outputs.
 
@@ -88,7 +88,7 @@
 
 - **Why:** every use we have (indexing, the walkthrough demo, eval runs) is a batch or one-shot command.
   - `kb ingest` builds the index.
-  - `kb ask "<question>"` prints a cited answer.
+  - `kb ask "<question>"` prints a cited answer. It runs S with exactly the evaluated settings (split prompt and rules, per-need retrieval and scoring, round-robin assembly, answer prompt, output gate), and prints each shown sentence with its sources' document id, character span and sentence text.
   - `kb eval` runs a system over a subset and writes its stage outputs.
 - **HTTP later if useful:** `kb ask` calls a single `Answer(question)` function, so an HTTP handler would be a thin wrapper around it.
 
@@ -101,7 +101,8 @@
   | `make setup` | Start OpenSearch, fetch the datasets and verify their checksums |
   | `make ingest` | Chunk and index both corpora |
   | `make eval` | Rebuild all metrics and tables from the committed raw outputs (no API keys) |
-  | `make eval-live` | Regenerate the raw outputs (needs API keys) |
+  | ~~`make eval-live`~~ | ~~Regenerate the raw outputs (needs API keys)~~ Dropped (section 8) |
+  | `make audit` | Re-check every reported number with independent code (amended, section 8) |
 
 - **Rejected alternative:** also containerising the Go binary. A single `go build` is simpler and easier to follow.
 - **Amended: one source of truth for reported numbers.**
@@ -112,6 +113,8 @@
   - Comparisons that ADR-0003 section 4 doesn't pre-declare (format history, gaps to the oracle) appear in a separate section marked descriptive.
   - **Why:** comparing runs one pair at a time, and scoring a glob of every run, mixed tuning, eval and superseded versions in one output. An explicit list makes every number traceable to its runs.
   - `make audit` reruns the independent checks in `scripts/audit/`, which share no code with kb.
+  - **No `make eval-live` (amended).** The committed raw outputs record exactly what every model returned, so every reported number reproduces exactly from them, with no keys. That is a stronger guarantee than re-calling hosted models, whose replies can vary from call to call even at temperature 0. Regenerating a run stays available through `kb eval` and `kb judge`, with the settings recorded in its `config.json`, so a separate target would add no capability.
+  - EVAL.md's charts are drawn by `scripts/charts.py` (Python standard library) from `results/<benchmark>.md`, so no number in a chart is typed by hand.
 
 ## Consequences
 
@@ -132,7 +135,7 @@
 
 ## Amendment to ADR-0003
 
-ADR-0003 says "every LLM response is cached, keyed by a hash of (model, prompt, parameters)". Section 4 above replaces that: stage outputs can resume after a stop and are keyed by a config hash. Judge verdicts are stored in the judge stage output. ADR-0003's other reproducibility guarantees (temperature 0, `make eval` without keys, `make eval-live`) are unchanged.
+ADR-0003 says "every LLM response is cached, keyed by a hash of (model, prompt, parameters)". Section 4 above replaces that: stage outputs can resume after a stop and are keyed by a config hash. Judge verdicts are stored in the judge stage output. ADR-0003's other reproducibility guarantees (temperature 0, `make eval` without keys) are unchanged; `make eval-live` was later dropped (section 8).
 
 ## Open questions
 

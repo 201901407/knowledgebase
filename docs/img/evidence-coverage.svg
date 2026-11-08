@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="viz" width="850" height="254" viewBox="0 0 850 254" role="img" aria-labelledby="t d">
+<title id="t">All-evidence coverage</title><desc id="d">All-evidence coverage: S 55.1%, B3 40.4%, keyword-only B1 37.7%, semantic-only B2 24.9%. S minus B3: +14.7 points, 95% CI +9.4 to +20.0.</desc>
+<style>
+  .viz { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e1e0d9;
+         --base:#c3c2b7; --accent:#2a78d6; --deemph:#898781; --hatchbg:#fcfcfb; }
+  @media (prefers-color-scheme: dark) {
+    .viz { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781; --grid:#2c2c2a;
+           --base:#383835; --accent:#3987e5; --deemph:#898781; --hatchbg:#1a1a19; }
+  }
+  .bg { fill: var(--surface); }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .title { font-size: 16px; font-weight: 600; fill: var(--ink); }
+  .sub { font-size: 12.5px; fill: var(--ink2); }
+  .lab { font-size: 13px; fill: var(--ink2); }
+  .lab.hi { fill: var(--ink); font-weight: 600; }
+  .val { font-size: 13px; fill: var(--ink2); font-variant-numeric: tabular-nums;
+         paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .val.hi { fill: var(--ink); font-weight: 600; }
+  .tick { font-size: 11px; fill: var(--muted); }
+  .note { font-size: 11.5px; fill: var(--ink2); }
+  .ann { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
+  .annsub { font-size: 11.5px; fill: var(--ink2); }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--base); stroke-width: 1; }
+  .bar { fill: var(--deemph); }
+  .bar.hi { fill: var(--accent); }
+  .bar.ref { fill: url(#hatch); }
+  .hatchbg { fill: var(--hatchbg); }
+  .hatchline { stroke: var(--deemph); stroke-width: 2; }
+  .bracket { stroke: var(--ink2); stroke-width: 1.25; fill: none; }
+</style>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatchbg" width="6" height="6"/><line class="hatchline" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>
+<rect class="bg" width="850" height="254" rx="8"/>
+<text class="title" x="20" y="30">All-evidence coverage</text>
+<text class="sub" x="20" y="50">Share of the 265 answerable evaluation questions whose context holds every gold fact</text>
+<line class="baseline" x1="312.0" y1="70" x2="312.0" y2="214"/>
+<text class="tick" x="312.0" y="230" text-anchor="middle">0%</text>
+<line class="grid" x1="392.0" y1="70" x2="392.0" y2="214"/>
+<text class="tick" x="392.0" y="230" text-anchor="middle">25%</text>
+<line class="grid" x1="472.0" y1="70" x2="472.0" y2="214"/>
+<text class="tick" x="472.0" y="230" text-anchor="middle">50%</text>
+<line class="grid" x1="552.0" y1="70" x2="552.0" y2="214"/>
+<text class="tick" x="552.0" y="230" text-anchor="middle">75%</text>
+<line class="grid" x1="632.0" y1="70" x2="632.0" y2="214"/>
+<text class="tick" x="632.0" y="230" text-anchor="middle">100%</text>
+<text class="lab hi" x="300" y="90.5" text-anchor="end">Context layer (S)</text>
+<path class="bar hi" d="M312,76 H484.32000000000005 Q488.32000000000005,76 488.32000000000005,80 V92 Q488.32000000000005,96 484.32000000000005,96 H312 Z"/>
+<text class="val hi" x="496.32000000000005" y="90.5">55.1%</text>
+<text class="lab" x="300" y="126.5" text-anchor="end">Hybrid retrieval + reranker (B3)</text>
+<path class="bar" d="M312,112 H437.28 Q441.28,112 441.28,116 V128 Q441.28,132 437.28,132 H312 Z"/>
+<text class="val" x="449.28" y="126.5">40.4%</text>
+<text class="lab" x="300" y="162.5" text-anchor="end">BM25 only (B1)</text>
+<path class="bar" d="M312,148 H428.64 Q432.64,148 432.64,152 V164 Q432.64,168 428.64,168 H312 Z"/>
+<text class="val" x="440.64" y="162.5">37.7%</text>
+<text class="lab" x="300" y="198.5" text-anchor="end">Dense retrieval only (B2)</text>
+<path class="bar" d="M312,184 H387.68 Q391.68,184 391.68,188 V200 Q391.68,204 387.68,204 H312 Z"/>
+<text class="val" x="399.68" y="198.5">24.9%</text>
+<path class="bracket" d="M644.0,86.0 H650.0 V122.0 H644.0"/>
+<text class="ann" x="660.0" y="102.0">+14.7 points</text>
+<text class="annsub" x="660.0" y="118.0">95% CI +9.4 to +20.0</text>
+</svg>

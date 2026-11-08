@@ -36,6 +36,8 @@ func main() {
 		err = runJudge(os.Args[2:])
 	case "ask":
 		err = runAsk(os.Args[2:])
+	case "labels":
+		err = runLabels(os.Args[2:])
 	default:
 		usage()
 	}
@@ -46,7 +48,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: kb <ask|split|ingest|eval|score|report|judge> [flags]   (kb <command> -h for flags)")
+	fmt.Fprintln(os.Stderr, "usage: kb <ask|split|ingest|eval|score|report|judge|labels> [flags]   (kb <command> -h for flags)")
 	os.Exit(2)
 }
 

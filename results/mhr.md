@@ -102,7 +102,7 @@ S − B3:
 | Accuracy, temporal | +10.3 [-2.9, +23.5] (n=68) |
 | Null questions correctly declined | +2.9 [+0.0, +8.6] (n=35) |
 | Wrong abstain on answerable questions | -10.9 [-16.2, -6.0] (n=265) |
-| Citation recall, per answer (judge, not yet validated; answers making claims in both, within the judge's scope) | +3.7 [-2.9, +10.3] (n=161) |
+| Citation recall, per answer (judge; answers making claims in both, within the judge's scope) | +3.7 [-2.9, +10.3] (n=161) |
 
 McNemar's exact test on accuracy: S right and B3 wrong on 39 questions, the reverse on 18; p = 0.0075.
 
@@ -134,7 +134,7 @@ S − each ablation (S−x removes one part, ADR-0008 section 7):
 
 ## 5. Citation support (LLM judge, ADR-0003 section 3.4)
 
-Judge prompt: `judge-v1` (`a66d5d4e52ab`). **Not yet validated against hand labels** (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.
+Judge prompt: `judge-v1` (`a66d5d4e52ab`). Validated against 50 blind hand labels on the tuning split (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.
 
 Scope: the first 232 of the 300 questions in the committed split list (`data/splits/mhr_eval.txt`), the same questions for every system (ADR-0003 section 3.4).
 

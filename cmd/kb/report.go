@@ -493,7 +493,7 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	if len(jd.scores) > 0 {
 		jkey := func(s JScore) string { return s.QID }
 		xs, xb := paired(jd.scores["S"], jd.scores["B3"], jkey, func(JScore) bool { return true }, JScore.supportedShare)
-		p("| Citation recall, per answer (judge, not yet validated; answers making claims in both, within the judge's scope) | %s |", diff(xs, xb))
+		p("| Citation recall, per answer (judge; answers making claims in both, within the judge's scope) | %s |", diff(xs, xb))
 	}
 	onlyS, onlyB, pv := metrics.McNemar(paired(ans["S"], ans["B3"], qKey, allQ, accOf))
 	p("")
@@ -552,7 +552,7 @@ func writeReport(w *strings.Builder, rl ReportRuns, ctx, ctxV1 map[string][]CSco
 	p("")
 	p("## 5. Citation support (LLM judge, ADR-0003 section 3.4)")
 	p("")
-	p("Judge prompt: `%s` (`%s`). **Not yet validated against hand labels** (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.", judge.PromptVersion, judge.PromptHash())
+	p("Judge prompt: `%s` (`%s`). Validated against 50 blind hand labels on the tuning split (ADR-0003 section 3.4). Every shown sentence is a claim; abstentions make none.", judge.PromptVersion, judge.PromptHash())
 	if jd.questions > 0 {
 		p("")
 		p("Scope: the first %d of the %d questions in the committed split list (`data/splits/%s_%s.txt`), the same questions for every system (ADR-0003 section 3.4).", jd.questions, jd.total, rl.Bench, rl.Split)

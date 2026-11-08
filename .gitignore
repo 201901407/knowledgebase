@@ -7,6 +7,9 @@ data/raw/
 bin/
 runs/**/scores.jsonl
 
+# The filled judge-validation sheet stays local; its results are recorded in ADR-0003 section 3.4
+data/labels/
+
 # Model weights and Python venv (fetched by make setup)
 data/models/
 .venv/

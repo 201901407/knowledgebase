@@ -12,7 +12,7 @@
 | Systems | Floor **F1–F2**, baselines **B0–B3**, ours **S** and its ablations **S−x**, ceiling **C1**. Same generator LLM, evidence token budget and answer/citation prompt for every LLM-based system. Main comparison: **S vs B3**. |
 | Metrics | Deterministic wherever gold labels allow (context coverage, answer accuracy, gold-overlap citations). An LLM judge **only** for per-claim citation support, validated against about 50 hand labels. Headline metrics are fixed in advance. |
 | Significance | Paired bootstrap 95% CIs on S − B3 and on each ablation; McNemar's test for per-question accuracy. |
-| Reproducibility | Temperature 0, raw outputs as resumable JSONL stage files (ADR-0004). `make eval` re-scores from raw outputs without API keys; `make eval-live` regenerates them. |
+| Reproducibility | Temperature 0, raw outputs as resumable JSONL stage files (ADR-0004). `make eval` re-scores from raw outputs without API keys; ~~`make eval-live` regenerates them~~ (dropped: ADR-0004 section 8). |
 
 The rest of this ADR explains **why** each choice was made and which alternatives were rejected.
 
@@ -200,7 +200,20 @@ Every claim tracing to a supporting source is the system's central promise, so w
   - S − B3 is tested by paired bootstrap on each question's supported share, over questions where both systems make claims.
 - **Scope:** B3, S and C1 on each eval split. The tuning split is judged first, per the pre-eval checklist (section 3.7).
   - **Amended: a fixed share of the eval split.** The judge cost more than budgeted: thinking makes each reply about 1,000 tokens, and about 1 call in 6 is a retry. To keep its total under $6, the eval split is judged on **its first 232 of 300 questions, in the committed split list's order**, the same questions for every system. That covers 80% of the questions on which both S and B3 make claims, enough to compare them. The list's order is a seeded hash of question ids, fixed before any run, so the subset can't favour a system. It isn't stratified by type, though: the split's type quotas filled at different points in the list, so the tail holds more temporal questions. The report gives the scope; the remaining 68 questions are left unjudged.
-- **Validation by hand labels is deferred.** Until it is done, judge numbers are reported as not yet validated. The bar is fixed now: Cohen's κ ≥ 0.6 against about 50 hand-labelled tuning pairs, about 10 of them closing conclusions. If the judge misses the bar, its prompt is revised on the tuning split, at most twice. Agreement is reported either way.
+- ~~**Validation by hand labels is deferred.** Until it is done, judge numbers are reported as not yet validated.~~ Done (below). The bar was fixed before labelling: Cohen's κ ≥ 0.6 against about 50 hand-labelled tuning pairs, about 10 of them closing conclusions. If the judge misses the bar, its prompt is revised on the tuning split, at most twice. Agreement is reported either way.
+- **The validation sample (amended).** `kb labels` writes the labelling sheet `data/labels/mhr_judge_tuning.md` from the first-pass (`judge-v1`) tuning judge runs named in the run list's `judge_repeats`. The sample is fixed by rule before any label is written:
+  - **Pool:** every judged claim of B3, S and C1 on the tuning split (387 claims in 197 answers).
+  - **One claim per answer**, so the 50 claims come from 50 different answers.
+  - **Order:** a seeded hash of system, question id and claim id.
+  - **Quotas:** 25 claims the judge marked supported and 25 it marked unsupported. Each half holds 5 closing conclusions (the last claim of an answer with two or more claims) and 20 other claims. A random sample would hold about 12 unsupported claims, too few to measure agreement on the class that citation recall counts.
+  - **Blind:** the sheet shows exactly what the judge saw (the claim, and each cited sentence with its source line and passage) and hides the judge's verdict and the system. The labeller applies the judge prompt's rule for *supported*.
+  - **Reported:** Cohen's κ on the 50 claims, and the agreement within each judge verdict. Because the sample is balanced by verdict, κ describes this sample, not the whole pool.
+  - **The filled sheet stays local.** It is kept out of the repository; `kb labels` regenerates the blank sheet, so the sample itself is reproducible. The results below are recorded here and in EVAL.md, not rebuilt by `make eval`.
+- **Validation result (amended).** The 50 claims were labelled blind by one labeller. Two claims were marked unsure, so the result is reported under every reading of them.
+  - **Agreement 80–84%, Cohen's κ 0.60–0.68** (0.67 with the two unsure claims left out). This meets the bar, so the judge prompt is kept unchanged.
+  - **Within each verdict:** the labeller agreed with 19 of the 25 *unsupported* verdicts and 21–23 of the 25 *supported* verdicts. Disagreements run in both directions: the judge was stricter on 6 claims and more lenient on 2–4.
+  - **Closing conclusions:** all 9 labelled with certainty agree with the judge.
+  - **What the labels show about unsupported claims:** they are mostly partly supported. They add a detail, a characterisation ("accuses", "contradicts") or an attribution to a source that isn't among the cited sentences.
 
 **Rejected.** *Gold overlap only:* can't measure per-claim support, and penalises valid non-gold citations. *Judge only:* would make every number depend on a model when most can be exact. *Hand audit only:* similar labelling effort, covers only a sample, and isn't repeatable.
 
@@ -284,7 +297,7 @@ Before every eval run, on that benchmark's tuning split, with the frozen setting
 - Temperature 0 for every LLM call.
 - Stage outputs can resume after a stop and are keyed by a config hash, which covers models, prompts and parameters. There is no separate response cache (amended by ADR-0004).
 - Raw outputs per system and question are stored as JSONL (retrieved ids, assembled context ids, short answer, cited explanation, judge verdicts).
-- **`make eval`** rebuilds all metrics and tables from raw outputs **without API keys**. **`make eval-live`** regenerates the raw outputs.
+- **`make eval`** rebuilds all metrics and tables from raw outputs **without API keys**. ~~**`make eval-live`** regenerates the raw outputs.~~ Superseded: the committed raw outputs are the reproducible record, and `kb eval` and `kb judge` regenerate any run (ADR-0004 section 8).
 - Subset id lists, seeds, configs and dataset checksums (`scripts/datasets.sha256`) are committed.
 
 ---
@@ -316,4 +329,4 @@ ADR-0001 stated that abstention is measured on both benchmarks, using MuSiQue-Fu
 - ~~The canonical-label mapping for MultiHop-RAG near-synonyms.~~ Decided in section 3.3: no mapping.
 - Judge and generator model choice, and budget: models ADR.
 - The ablation list and the short list of tuning decisions: method ADR.
-- Building the about 50 hand-labelled judge-validation pairs.
+- ~~Building the about 50 hand-labelled judge-validation pairs.~~ Done (section 3.4): κ 0.60–0.68.

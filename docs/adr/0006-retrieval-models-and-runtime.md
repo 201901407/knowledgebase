@@ -143,7 +143,7 @@ The workload is one MultiHop-RAG index per grid size (14,210 + 6,608 + 5,195 chu
 ### Decision
 
 - Every tuned setting is chosen on the **MultiHop-RAG tuning split only**: chunk size, S's settings, and abstention and label mappings.
-- **MuSiQue is run once**, on its eval split, with the frozen settings.
+- **MuSiQue is run once**, on its eval split, with the frozen settings. (Amended: this submission reports MultiHop-RAG; MuSiQue's eval split stays untouched for that run, [ADR-0001](0001-benchmark-selection.md#amendment-scope-of-this-submission).)
 - The MuSiQue tuning split (train) remains the record of the generator-selection experiment (ADR-0005 section 2) and is not used for retrieval or S.
 
 ### Why

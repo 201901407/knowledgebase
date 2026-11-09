@@ -141,7 +141,7 @@ Both benchmarks give us gold evidence (MultiHop-RAG: verbatim facts with source 
 | | MuSiQue EM and F1 (official normalisation, with aliases) | ⭐ | Deterministic |
 | | Abstention: correct-abstain rate on null queries **and** wrong-abstain rate on answerable queries | ⭐ | Deterministic |
 | Citation | Per-claim citation precision and recall (ALCE-style support) | ⭐ | LLM judge |
-| | Gold-overlap citation precision: share of citations that overlap gold evidence | | Deterministic |
+| | ~~Gold-overlap citation precision: share of citations that overlap gold evidence~~ **Amended:** measured by the judged citation precision above (section 3.4), which also credits a valid citation to a non-gold article stating the same fact. Many MultiHop-RAG articles repeat the same story, so gold overlap alone would undercount relevant citations. | | LLM judge |
 | | ~~Uncited-claim rate (target 0)~~ **Provenance failures:** factual claims without a valid citation (target 0; section 3.6); share of answers citing 2+ distinct documents | | Deterministic |
 | Cost | LLM calls, tokens and latency per query | | Logged |
 
@@ -287,7 +287,7 @@ Before every eval run, on that benchmark's tuning split, with the frozen setting
 ## 5. Label noise
 
 - Exclusion rules are fixed in advance (section 1.6).
-- Failure analysis tags each miss as a **system error** or a **label error**, and the observed label-error rate is reported.
+- ~~Failure analysis tags each miss as a **system error** or a **label error**, and the observed label-error rate is reported.~~ **Amended:** the failure analysis reports the label effects that act on every system alike: comparison and temporal questions labelled other than Yes or No, with accuracy also reported without them (section 3.3), and two-part yes/no questions that carry a single label. A per-answer review that tags each incorrect answer as a system or a label error, and reports the rate, is a next step in EVAL.md.
 - Label noise affects every system equally on the same questions, so comparisons stay valid even though absolute scores are lowered.
 
 ---

@@ -164,7 +164,7 @@ At current gpt-oss-20b prices (about $0.05 per 1M input tokens), the main evalua
 The budget above reflects these scope rules, which amend ADR-0003:
 - **B1 and B2 are retrieval-only.** They show how much keyword and semantic retrieval each contribute, so they report context metrics, not generated answers.
 - **Retrieval-side ablations are scored on context metrics.** Only ablations that change generation run end to end.
-- **MuSiQue runs B0, B3, S and C1.** Its job is to show the main gain holds on a second corpus.
+- **MuSiQue runs B0, B3, S and C1.** Its job is to show the main gain holds on a second corpus. (Amended: this submission reports MultiHop-RAG; MuSiQue is set up and is the next run, [ADR-0001](0001-benchmark-selection.md#amendment-scope-of-this-submission).)
 - **The judge runs once per answer,** with all of that answer's claims in one call.
 
 ## Amendment to ADR-0003

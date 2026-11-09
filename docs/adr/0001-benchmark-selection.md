@@ -1,6 +1,6 @@
 # ADR-0001: Benchmark selection
 
-- **Status:** Accepted
+- **Status:** Accepted (amended: [scope of this submission](#amendment-scope-of-this-submission))
 - **Evidence:** `scripts/fetch_datasets.sh`, `scripts/peek_datasets.py`, `scripts/check_datasets.py`, `data/checks/*_flags.jsonl`
 
 ## Decision
@@ -125,6 +125,24 @@ The exact sizes and seeds are left to the evaluation-protocol ADR.
 | FanOutQA (profiled only) | GitHub `zhudotexe/fanoutqa` | commit `989f4c40d9deea1ecb0897d7a17a9c0fe20d5c33` | see `fanoutqa/data/LICENSE` |
 
 Full checksums are in `scripts/datasets.sha256`. No code from any dataset source was executed.
+
+## Amendment: scope of this submission
+
+**Decision.** This submission reports results on MultiHop-RAG. MuSiQue stays fully set up and untouched, as the next benchmark to run.
+
+**What is in place for MuSiQue:**
+- the checksum-verified download at a pinned revision (`make datasets`);
+- the loader, with one Wikipedia title as one document ([ADR-0002](0002-document-chunk-model.md)), and indexing of the pooled dev corpus (`kb ingest -bench musique`);
+- the committed tuning (50) and evaluation (200) id lists, drawn by [ADR-0003](0003-evaluation-protocol.md) section 1.5;
+- official exact-match and F1 scoring with answer aliases (ADR-0003 section 3.2);
+- the generator-selection runs on its tuning split ([ADR-0005](0005-models-and-budget.md) section 2.5).
+
+**Why MultiHop-RAG carries this submission's claims:**
+- **It was chosen as the primary benchmark for exactly these claims** (Decision, item 1): multi-document evidence, claim-level provenance, abstention, and gains in retrieval and citation quality. Each is measured on it, against gold evidence for every answerable question.
+- **The concern MuSiQue was added for is addressed on MultiHop-RAG directly.** Its second role was answer accuracy on answers that can't be guessed. The answer floors (F1, F2) and the closed-book baseline (B0) now measure how much of MultiHop-RAG's accuracy guessing and memory explain (ADR-0003 section 2). S scores 20.3 points above the majority-answer floor and 18.7 above the closed-book model.
+- **Untouched, MuSiQue stays a clean transfer test.** No setting was chosen with it, and its evaluation split has never been run ([ADR-0006](0006-retrieval-models-and-runtime.md) section 6). A later run therefore tests transfer directly.
+
+**What a MuSiQue run adds.** It tests whether the gain transfers to short encyclopedic paragraphs, and it reports S by hop type, including sequential (bridge) questions ([ADR-0008](0008-context-layer-method.md) section 4). The run needs the MuSiQue index (about 20,000 chunks), the B0, B3, S and C1 runs on its 200 evaluation questions (ADR-0005 section 4), and a MuSiQue run list for `kb report`.
 
 ## Open questions
 

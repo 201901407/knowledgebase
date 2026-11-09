@@ -29,7 +29,7 @@ This pattern is common. With a single query, the baseline assembles the complete
 
 ## Experimental setup
 
-**Benchmark.** [MultiHop-RAG](https://github.com/yixuantt/MultiHop-RAG) has 609 news articles from late 2023 and 2,556 questions. Each question needs facts from two to four articles. The gold evidence is annotated, so we can measure exactly whether the evidence reached the model, not only whether the answer was right. Null questions have no answer in the corpus, and test abstention ([ADR-0001](docs/adr/0001-benchmark-selection.md)).
+**Benchmark.** [MultiHop-RAG](https://github.com/yixuantt/MultiHop-RAG) (COLM 2024), at Hugging Face revision `71ac0d0b` of `yixuantt/MultiHopRAG`, checksum-verified on download, has 609 news articles from late 2023 and 2,556 questions. Each question needs facts from two to four articles. The gold evidence is annotated, so we can measure exactly whether the evidence reached the model, not only whether the answer was right. Null questions have no answer in the corpus, and test abstention ([ADR-0001](docs/adr/0001-benchmark-selection.md)).
 
 **An evaluation split that mirrors the benchmark.** MultiHop-RAG ships as a single test set, and many of its questions are near-duplicates: the 2,255 answerable questions share only 974 distinct evidence sets. A random sample would count the same underlying question several times and leak evidence between tuning and evaluation. So the splits are built by rule ([ADR-0003](docs/adr/0003-evaluation-protocol.md) section 1):
 
@@ -42,6 +42,8 @@ This pattern is common. With a single query, the baseline assembles the complete
 **Pre-registered.** All design choices and settings were made on the tuning split. The evaluation split was used only for the final runs. The headline metrics and comparisons were fixed before any system was built.
 
 **A strong baseline.** B3 is standard hybrid retrieval: BM25 and dense retrieval (`bge-base-en-v1.5`), fused by reciprocal rank fusion, with the top 50 reranked by a cross-encoder (`bge-reranker-large`).
+
+**Scope.** The evaluation uses 300 of the benchmark's 2,556 questions. The full set holds only about 1,275 independent questions (974 evidence-set groups plus 301 null), and paired comparisons on 300 already separate the systems. All 1,275 would roughly halve the margin of error at about four times the cost ([ADR-0003](docs/adr/0003-evaluation-protocol.md) section 1.1). All systems share one generator, so the comparison isolates context assembly. The citation judge covers the first 232 of the 300 questions, including 80% of the questions where S and the baseline can be compared. MuSiQue is set up as the next benchmark, with its evaluation split untouched ([ADR-0001](docs/adr/0001-benchmark-selection.md#amendment-scope-of-this-submission)).
 
 **Controlled comparison.** Every system uses the same generator (`openai/gpt-oss-20b`, temperature 0, fixed seed), the same answer prompt, the same 128-token chunks and the same 2,048-token evidence budget. Only the context each system assembles differs ([ADR-0005](docs/adr/0005-models-and-budget.md), [ADR-0007](docs/adr/0007-baselines-and-context-assembly.md)).
 
@@ -109,13 +111,17 @@ The first two components are the core of S, and they carry the gain. The last tw
 
 **Both variants of the design beat the baseline.** The per-need-reranking ablation was also run end to end. It keeps S's core, one query per information need with round-robin assembly. It answers 79.0% correctly, also well above the baseline's 68.0%. Its 4.0-point lead over S is within the range of chance (S − ablation −4.0 [−8.3, +0.0]). It also comes from the answering step, not from better evidence: S's coverage is 5.3 points higher. In the 17 questions where S had all the gold evidence but the ablation answered better, the differences were mostly close calls on complex yes/no questions, plus a few two-part answers and cautious refusals. Both variants confirm that retrieving per information need is what drives the gain. S's configuration was fixed on the tuning split before the evaluation run, and it is reported as configured.
 
-## Where S can improve next
+## Failure analysis: where S can improve next
 
-S retrieves once per need, so every gold fact still missing from its context can be attributed to one step: the split, the retrieval, or the budget. This makes the next steps clear:
+S retrieves once per need, so every gold fact not yet in its context can be attributed to one step: the split, the retrieval, or the budget. This makes the next steps clear:
 
 - **Chunk ranking within retrieved documents.** For most gold facts not yet in S's context (182 across 265 questions), a need already targeted the right article, but a different chunk of it ranked higher. On the tuning split, the gold article was among the first-stage results for 204 of 205 facts. The next gain is in ranking chunks within documents S already retrieves.
 - **Temporal reasoning.** On temporal questions, S already matches the oracle (57.4% each). Further gains here depend on the generator's reasoning over dates.
-- **Two-part yes/no questions.** Some comparison questions ask two things at once. The generator sometimes answers both parts ("No, Yes"), which exact match doesn't credit. This affects every system, the oracle included, so it doesn't change the comparisons.
+- **Two-part yes/no questions.** Some comparison questions ask two things at once, but carry one gold label. The generator sometimes answers both parts ("No, Yes"), which exact match doesn't credit. This affects every system, the oracle included, so it doesn't change the comparisons. An example from the evaluation split:
+
+  > *Did the Sporting News report a defeat for the Dallas Cowboys against the Seattle Seahawks in Week 13 of the NFL season, and did the same source also report a win for the Philadelphia Eagles against the Miami Dolphins on "Sunday Night Football"?* (gold: "no")
+
+  S retrieved both gold articles and answered "No, Yes", with two cited sentences: the Cowboys beat the Seahawks [S3], and the Eagles beat the Dolphins 31–17 [S8]. Both parts are correct and sourced. Exact match counts the answer as incorrect, because the gold label covers the question as a whole. The baseline and the oracle answered "Yes", misreading the first part.
 - **Labels outside Yes/No.** Eleven comparison and temporal questions have gold labels such as "Consistent". Every system scores 18–27% on them.
 
 ## Reproducing the results
@@ -132,7 +138,9 @@ A fresh clone rebuilds `results/mhr.md` byte for byte, and the audit reports no 
 
 - **A second benchmark.** MuSiQue is already set up. Its free-text answers can't be guessed, which complements MultiHop-RAG's yes/no-heavy mix.
 - **Wider judge coverage.** Extend judging to all 300 evaluation questions.
-- **Chunk ranking within retrieved documents.** Rerank chunks within the documents S already retrieves. This targets most of the evidence still missing.
+- **Chunk ranking within retrieved documents.** Rerank chunks within the documents S already retrieves. This targets most of the remaining evidence.
 - **Claim-level support check.** Verify each sentence against its citation before showing it, to bring citation recall closer to the oracle.
+- **Budget sensitivity.** Report all-evidence coverage for B3 and S at budgets from 1k to 12k tokens. It re-assembles the recorded ranked lists, so it needs no new searches or model calls ([ADR-0007](docs/adr/0007-baselines-and-context-assembly.md)).
 - **Scoring choice.** Compare per-need and full-question reranking end to end on the tuning split.
 - **Two-part questions.** Add an answer-format rule for questions that ask two things. This would help every system.
+- **Label review.** Tag each incorrect answer as a system or a label error, and report the label-error rate ([ADR-0003](docs/adr/0003-evaluation-protocol.md) section 5).

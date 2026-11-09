@@ -45,6 +45,34 @@ bin/kb ask "Who is the individual associated with the cryptocurrency industry fa
 
 `kb ask` runs the context layer with exactly the evaluated settings. It prints the queries, the answer, and each sentence's sources: the document, the exact character span and the cited sentence. After the models load, a question takes about five seconds.
 
+```text
+Answer: Sam Bankman‑Fried
+
+  The Verge reports that Sam Bankman‑Fried, founder of FTX, is on trial for wire fraud and conspiracy. [1, 2, …]
+  TechCrunch also reports that Sam Bankman‑Fried is facing a criminal trial for fraud and conspiracy. [6, 7]
+
+Sources:
+  [1] The FTX trial is bigger than Sam Bankman-Fried · The Verge · 2023-09-28
+      mhr-65f314cd10, characters 520-684
+      "Bankman-Fried, the founder of FTX and Alameda Research, is facing seven counts of criminal charges: …"
+  …
+```
+
+
+## Runtime and cost
+
+Times measured on a fresh clone on an Apple-silicon laptop. Token counts come from the committed raw outputs.
+
+| Step | Time | Cost |
+|---|---|---|
+| `make datasets` | about 30 s | free |
+| `make eval`, `make audit` | under 1 min | free, no API keys or models |
+| `make setup` | about 6 min (3.8 GB of model weights) | free |
+| `make ingest` | about 7 min on the Apple GPU, for the three chunk-size indexes; longer on CPU | free |
+| `kb ask` | about 10 s to load the models, then about 5 s per question | about 2,900 input and 250 output tokens per question, a small fraction of a cent |
+| Regenerating every evaluation answer (`kb eval`) | about 5 s per question for S's retrieval, about 0.5 s per generator call | 1,765 generator calls, 2.7M input and 0.23M output tokens: under $1 at Groq's `gpt-oss-20b` prices |
+| Re-judging the evaluation split (`kb judge`) | about 2.5 s per call | 568 judge calls, 0.75M input and 0.53M output tokens with thinking on: about $3 at $0.80 / $4.00 per 1M tokens, retries included |
+
 ## Repository layout
 
 | Path | Contents |

@@ -1,6 +1,6 @@
-# Knowledge Base as a Context Layer
+# knowledgebase
 
-A knowledge base that works as a context layer for a language model. Given a question, it retrieves evidence from a document collection and assembles a context. The generator then answers from that context alone, and every claim in the answer cites an exact sentence in a source document.
+knowledgebase works as a context layer for a language model. Given a question, it retrieves evidence from a document collection and assembles a context. The generator then answers from that context alone, and every claim in the answer cites an exact sentence in a source document.
 
 Multi-document questions are hard for standard retrieval: a single query usually serves only one of the question's information needs. This system's **context layer** splits the question into its information needs, retrieves for each need separately, and assembles the context round-robin, so every need gets a share of the evidence budget.
 
